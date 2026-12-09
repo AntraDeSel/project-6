@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Бронирование переговорных</title>
-      <script type="module" crossorigin src="./assets/index-_-DEnZa1.js"></script>
+      <script type="module" crossorigin src="./assets/index-D6eCBeSP.js"></script>
       <link rel="stylesheet" crossorigin href="./assets/index-s-SCCz2A.css">
     </head>
     <body>
@@ -79,14 +79,36 @@
 
                 <div class="row-2">
                     <div class="field">
-                    <label for="startTime">Время начала</label>
-                    <select id="startTime" name="startTime" required></select>
+                    <label for="startTime">Время начала (00:00–23:59)</label>
+                    <input
+                        id="startTime"
+                        name="startTime"
+                        type="text"
+                        list="time-options"
+                        value="10:00"
+                        placeholder="10:00"
+                        maxlength="5"
+                        autocomplete="off"
+                        required
+                    />
                     </div>
                     <div class="field">
-                    <label for="endTime">Время окончания</label>
-                    <select id="endTime" name="endTime" required></select>
+                    <label for="endTime">Время окончания (00:00–23:59)</label>
+                    <input
+                        id="endTime"
+                        name="endTime"
+                        type="text"
+                        list="time-options"
+                        value="11:00"
+                        placeholder="11:00"
+                        maxlength="5"
+                        autocomplete="off"
+                        required
+                    />
                     </div>
                 </div>
+
+                <datalist id="time-options"></datalist>
 
                 <button type="submit" id="submit-btn" class="btn btn-primary">Забронировать</button>
                 </form>

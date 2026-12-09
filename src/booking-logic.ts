@@ -1,12 +1,32 @@
 import { Booking, CreateBookingInput } from './types';
 
-/** Переводит дату "YYYY-MM-DD" и время "HH:MM" в единую временную метку (мс) */
-export function toTimestamp(dateStr: string, timeStr: string): number {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return NaN;
-    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr.trim())) return NaN;
+/** Возвращает локальную дату в формате YYYY-MM-DD с учётом смещения в годах */
+export function getLocalDateString(yearsOffset = 0): string {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + yearsOffset);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
 
-    const ts = Date.parse(`${dateStr.trim()}T${timeStr.trim()}:00`);
-    return ts;
+/** Переводит дату "YYYY-MM-DD" и время "HH:MM" (00:00–23:59) в локальную временную метку (мс) */
+export function toTimestamp(dateStr: string, timeStr: string): number {
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeStr.trim());
+    if (!dateMatch || !timeMatch) return NaN;
+
+    const year = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]) - 1;
+    const day = Number(dateMatch[3]);
+    const hours = Number(timeMatch[1]);
+    const minutes = Number(timeMatch[2]);
+
+    const date = new Date(year, month, day, hours, minutes, 0, 0);
+    if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+        return NaN;
+    }
+    return date.getTime();
 }
 
 export function isOverlapping(startA: number, endA: number, startB: number, endB: number): boolean {
@@ -23,7 +43,18 @@ export function validateBooking(input: CreateBookingInput, existing: Booking[]):
     const endTs = toTimestamp(input.endDate, input.endTime);
 
     if (Number.isNaN(startTs) || Number.isNaN(endTs)) {
-        throw new Error('Некорректный формат даты или времени.');
+        throw new Error('Введите корректное время в формате ЧЧ:ММ (от 00:00 до 23:59).');
+    }
+
+    const todayStr = getLocalDateString(0);
+    const maxDateStr = getLocalDateString(5);
+
+    if (input.startDate < todayStr || startTs < Date.now()) {
+        throw new Error('Нельзя забронировать переговорную в прошлом.');
+    }
+
+    if (input.startDate > maxDateStr || input.endDate > maxDateStr) {
+        throw new Error(`Бронирование доступно только на ближайшие 5 лет (до ${maxDateStr}).`);
     }
 
     if (input.endDate < input.startDate) {
@@ -55,9 +86,9 @@ export function validateBooking(input: CreateBookingInput, existing: Booking[]):
         `Аудитория занята ${period} — ${conflict.userName}: «${conflict.title}».`
         );
     }
-    }
+}
 
-    export function sortBookings(bookings: Booking[]): Booking[] {
+export function sortBookings(bookings: Booking[]): Booking[] {
     return [...bookings].sort(
         (a, b) => toTimestamp(a.startDate, a.startTime) - toTimestamp(b.startDate, b.startTime)
     );

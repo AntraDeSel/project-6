@@ -1,28 +1,29 @@
 import { getLocalDateString } from './booking-logic';
 import { AppState, Booking, CreateBookingInput, Room } from './types';
 
-const viewLoading = document.getElementById('view-loading')!;
-const viewError = document.getElementById('view-error')!;
-const viewReady = document.getElementById('view-ready')!;
+const viewLoading = document.getElementById('view-loading');
+const viewError = document.getElementById('view-error');
+const viewReady = document.getElementById('view-ready');
 
-const loadErrorText = document.getElementById('load-error-text')!;
-const toastEl = document.getElementById('toast-error')!;
-const sourceBadge = document.getElementById('source-badge')!;
+const loadErrorText = document.getElementById('load-error-text');
+const toastEl = document.getElementById('toast-error');
+const sourceBadge = document.getElementById('source-badge');
 
-const roomSelect = document.getElementById('roomId') as HTMLSelectElement;
-const filterSelect = document.getElementById('room-filter') as HTMLSelectElement;
-const startDateInput = document.getElementById('startDate') as HTMLInputElement;
-const endDateInput = document.getElementById('endDate') as HTMLInputElement;
-const startTimeInput = document.getElementById('startTime') as HTMLInputElement;
-const endTimeInput = document.getElementById('endTime') as HTMLInputElement;
-const timeDatalist = document.getElementById('time-options') as HTMLDataListElement;
+const roomSelect = document.getElementById('roomId') as HTMLSelectElement | null;
+const filterSelect = document.getElementById('room-filter') as HTMLSelectElement | null;
+const startDateInput = document.getElementById('startDate') as HTMLInputElement | null;
+const endDateInput = document.getElementById('endDate') as HTMLInputElement | null;
+const startTimeInput = document.getElementById('startTime') as HTMLInputElement | null;
+const endTimeInput = document.getElementById('endTime') as HTMLInputElement | null;
+const timeDatalist = document.getElementById('time-options') as HTMLDataListElement | null;
 
-const countEl = document.getElementById('bookings-count')!;
-const emptyEl = document.getElementById('empty-state')!;
-const listEl = document.getElementById('booking-list')!;
+const countEl = document.getElementById('bookings-count');
+const emptyEl = document.getElementById('empty-state');
+const listEl = document.getElementById('booking-list');
 
 /** Заполняет подсказки времени с 00:00 до 23:30 (шаг 30 мин) + 23:59 */
 function populateTimeDatalist(): void {
+    if (!timeDatalist) return;
     timeDatalist.replaceChildren();
     for (let totalMinutes = 0; totalMinutes < 24 * 60; totalMinutes += 30) {
         const hour = Math.floor(totalMinutes / 60);
@@ -34,7 +35,8 @@ function populateTimeDatalist(): void {
 }
 
 /** Приводит ручной ввод вроде "9:5" или "0930" к аккуратному "09:05" / "09:30" при потере фокуса */
-function attachTimeMask(input: HTMLInputElement): void {
+function attachTimeMask(input: HTMLInputElement | null): void {
+    if (!input) return;
     input.addEventListener('blur', () => {
         const raw = input.value.trim();
         const digitsOnly = /^(\d{1,2})(\d{2})$/.exec(raw);
@@ -50,40 +52,51 @@ function attachTimeMask(input: HTMLInputElement): void {
 }
 
 export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
-    sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
+    if (sourceBadge) {
+        sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
+    }
 
     const today = getLocalDateString(0);
     const maxDate = getLocalDateString(5);
 
-    startDateInput.min = today;
-    startDateInput.max = maxDate;
-    startDateInput.value = today;
+    if (startDateInput && endDateInput) {
+        startDateInput.min = today;
+        startDateInput.max = maxDate;
+        startDateInput.value = today;
 
-    endDateInput.min = today;
-    endDateInput.max = maxDate;
-    endDateInput.value = today;
+        endDateInput.min = today;
+        endDateInput.max = maxDate;
+        endDateInput.value = today;
 
-    startDateInput.addEventListener('change', () => {
+        startDateInput.addEventListener('change', () => {
         endDateInput.min = startDateInput.value || today;
         if (endDateInput.value < startDateInput.value) {
-        endDateInput.value = startDateInput.value;
+            endDateInput.value = startDateInput.value;
         }
-    });
+        });
+    }
 
     populateTimeDatalist();
     attachTimeMask(startTimeInput);
     attachTimeMask(endTimeInput);
 
-    roomSelect.replaceChildren();
-    filterSelect.length = 1;
-
-    for (const room of rooms) {
+    if (roomSelect) {
+        roomSelect.replaceChildren();
+        for (const room of rooms) {
         roomSelect.add(new Option(`${room.name} (до ${room.capacity} чел. • ${room.equipment})`, room.id));
+        }
+    }
+
+    if (filterSelect) {
+        filterSelect.length = 1;
+        for (const room of rooms) {
         filterSelect.add(new Option(room.name, room.id));
+        }
     }
 }
 
 export function showErrorToast(message: string): void {
+    if (!toastEl) return;
     toastEl.textContent = message;
     toastEl.classList.toggle('visible', Boolean(message));
 }
@@ -102,12 +115,12 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
 }
 
 export function renderScreen(state: AppState, selectedRoomId: string): void {
-    viewLoading.hidden = state.status !== 'loading';
-    viewError.hidden = state.status !== 'error';
-    viewReady.hidden = state.status !== 'ready';
+    if (viewLoading) viewLoading.hidden = state.status !== 'loading';
+    if (viewError) viewError.hidden = state.status !== 'error';
+    if (viewReady) viewReady.hidden = state.status !== 'ready';
 
     if (state.status === 'error') {
-        loadErrorText.textContent = state.message;
+        if (loadErrorText) loadErrorText.textContent = state.message;
         return;
     }
 
@@ -119,12 +132,14 @@ export function renderScreen(state: AppState, selectedRoomId: string): void {
         ? state.bookings
         : state.bookings.filter((b) => b.roomId === selectedRoomId);
 
-    countEl.textContent = String(visible.length);
-    emptyEl.hidden = visible.length > 0;
-    listEl.replaceChildren(...visible.map((b) => createBookingItem(b, roomById.get(b.roomId))));
+    if (countEl) countEl.textContent = String(visible.length);
+    if (emptyEl) emptyEl.hidden = visible.length > 0;
+    if (listEl) {
+        listEl.replaceChildren(...visible.map((b) => createBookingItem(b, roomById.get(b.roomId))));
     }
+}
 
-    function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
+function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
     const li = document.createElement('li');
     li.className = 'booking-item';
 
