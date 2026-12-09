@@ -35,13 +35,7 @@ let isCalendarOpen = false;
 let calYear = now.getFullYear();
 let calMonth = now.getMonth();
 let calSelectedDate = getLocalDateString(0);
-
-// Вспомогательная функция обновления доступности комнат в выпадающем списке
-function syncRoomsDropdown(): void {
-    if (state.status === 'ready') {
-        updateRoomAvailability(state.rooms, state.bookings, editingBookingId);
-    }
-}
+let calActiveRooms: string[] = ROOMS.map((r) => r.id);
 
 function refreshCalendar(): void {
     if (state.status !== 'ready') return;
@@ -50,12 +44,29 @@ function refreshCalendar(): void {
         month: calMonth,
         selectedDate: calSelectedDate,
         rooms: state.rooms,
+        activeRoomIds: calActiveRooms,
         bookings: state.bookings,
         onSelectDate(dateStr) {
         calSelectedDate = dateStr;
         refreshCalendar();
         },
+        onToggleRoom(roomId) {
+        if (calActiveRooms.includes(roomId)) {
+            calActiveRooms = calActiveRooms.filter((id) => id !== roomId);
+        } else {
+            calActiveRooms = [...calActiveRooms, roomId];
+        }
+        refreshCalendar();
+        },
     });
+}
+
+
+// Вспомогательная функция обновления доступности комнат в выпадающем списке
+function syncRoomsDropdown(): void {
+    if (state.status === 'ready') {
+        updateRoomAvailability(state.rooms, state.bookings, editingBookingId);
+    }
 }
 
 function publish(next: AppState): void {
@@ -76,7 +87,7 @@ const reload = () => initApp(api, publish);
 
 applyTheme(currentTheme);
 updateThemeButton(currentTheme);
-initStaticControls(ROOMS, Boolean(API_BASE_URL));
+initStaticControls(ROOMS, Boolean(API_BASE_URL), syncRoomsDropdown);
 
 // Отслеживаем изменение дат и времени для блокировки занятых переговорных
 for (const fieldId of ['startDate', 'endDate', 'startTime', 'endTime']) {

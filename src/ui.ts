@@ -1,5 +1,5 @@
-import { getLocalDateString, isRoomAvailable } from './booking-logic';
-import { AppState, Booking, CreateBookingInput, Room, ThemeMode, UserSession } from './types';
+import { formatRepeatBadge, getLocalDateString, isRoomAvailable } from './booking-logic';
+import { AppState, Booking, CreateBookingInput, RepeatMode, Room, ThemeMode, UserSession } from './types';
 
 const viewAuth = document.getElementById('view-auth');
 const viewLoading = document.getElementById('view-loading');
@@ -30,41 +30,111 @@ const startDateInput = document.getElementById('startDate') as HTMLInputElement 
 const endDateInput = document.getElementById('endDate') as HTMLInputElement | null;
 const startTimeInput = document.getElementById('startTime') as HTMLInputElement | null;
 const endTimeInput = document.getElementById('endTime') as HTMLInputElement | null;
-const timeDatalist = document.getElementById('time-options') as HTMLDataListElement | null;
+
+const repeatBlock = document.getElementById('repeat-block');
+const repeatModeSelect = document.getElementById('repeatMode') as HTMLSelectElement | null;
+const weekdaysPicker = document.getElementById('weekdays-picker');
 
 const countEl = document.getElementById('bookings-count');
 const emptyEl = document.getElementById('empty-state');
 const listEl = document.getElementById('booking-list');
 
-function populateTimeDatalist(): void {
-    if (!timeDatalist) return;
-    timeDatalist.replaceChildren();
+/** Генерирует список всех вариантов времени от 00:00 до 23:59 */
+function getAllTimeSlots(): string[] {
+    const slots: string[] = [];
     for (let totalMinutes = 0; totalMinutes < 24 * 60; totalMinutes += 30) {
         const hour = Math.floor(totalMinutes / 60);
         const min = totalMinutes % 60;
-        const label = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-        timeDatalist.append(new Option(label, label));
+        slots.push(`${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
     }
-    timeDatalist.append(new Option('23:59', '23:59'));
+    slots.push('23:59');
+    return slots;
 }
 
-function attachTimeMask(input: HTMLInputElement | null): void {
-    if (!input) return;
+/** Создаёт выпадающее меню времени, открывающееся по клику на стрелочку ▾ */
+function initCustomTimeDropdown(inputId: 'startTime' | 'endTime', onSelectCallback: () => void): void {
+    const input = document.getElementById(inputId) as HTMLInputElement | null;
+    const menu = document.getElementById(`menu-${inputId}`);
+    const toggleBtn = document.querySelector<HTMLButtonElement>(`[data-time-toggle="${inputId}"]`);
+    if (!input || !menu || !toggleBtn) return;
+
+    const slots = getAllTimeSlots();
+    menu.replaceChildren(
+        ...slots.map((slot) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'time-option';
+        item.textContent = slot;
+        item.addEventListener('click', () => {
+            input.value = slot;
+            menu.hidden = true;
+            onSelectCallback();
+        });
+        return item;
+        })
+    );
+
+    const openMenu = () => {
+        // Закрываем другие открытые меню времени
+        document.querySelectorAll<HTMLElement>('.time-menu').forEach((m) => {
+        if (m !== menu) m.hidden = true;
+        });
+        menu.hidden = false;
+        // Прокручиваем меню к текущему выбранному времени
+        const currentOpt = Array.from(menu.children).find((el) => el.textContent === input.value.trim());
+        currentOpt?.scrollIntoView({ block: 'nearest' });
+    };
+
+    toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menu.hidden) {
+        openMenu();
+        } else {
+        menu.hidden = true;
+        }
+    });
+
+  // Автоформатирование при ручном вводе ("9:5" -> "09:05", "1430" -> "14:30")
     input.addEventListener('blur', () => {
         const raw = input.value.trim();
         const digitsOnly = /^(\d{1,2})(\d{2})$/.exec(raw);
         if (digitsOnly) {
         input.value = `${digitsOnly[1].padStart(2, '0')}:${digitsOnly[2]}`;
+        onSelectCallback();
         return;
         }
         const colonFormat = /^(\d{1,2}):(\d{1,2})$/.exec(raw);
         if (colonFormat) {
         input.value = `${colonFormat[1].padStart(2, '0')}:${colonFormat[2].padStart(2, '0')}`;
+        onSelectCallback();
         }
     });
 }
 
-export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
+function updateRepeatVisibility(): void {
+    if (!startDateInput || !endDateInput || !repeatBlock || !repeatModeSelect || !weekdaysPicker) return;
+    const isMultiDay = Boolean(startDateInput.value && endDateInput.value && endDateInput.value > startDateInput.value);
+    repeatBlock.hidden = !isMultiDay;
+    weekdaysPicker.hidden = !isMultiDay || repeatModeSelect.value !== 'custom';
+}
+
+function getSelectedWeekdays(): number[] {
+    return Array.from(document.querySelectorAll<HTMLInputElement>('input[name="weekday"]:checked')).map((el) =>
+        Number(el.value)
+    );
+}
+
+function setSelectedWeekdays(days: number[]): void {
+    document.querySelectorAll<HTMLInputElement>('input[name="weekday"]').forEach((el) => {
+        el.checked = days.includes(Number(el.value));
+    });
+}
+
+export function initStaticControls(
+    rooms: Room[],
+    isRemoteApi: boolean,
+    onScheduleInputChange: () => void
+    ): void {
     if (sourceBadge) {
         sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
     }
@@ -86,12 +156,37 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
         if (endDateInput.value < startDateInput.value) {
             endDateInput.value = startDateInput.value;
         }
+        updateRepeatVisibility();
+        onScheduleInputChange();
+        });
+
+        endDateInput.addEventListener('change', () => {
+        updateRepeatVisibility();
+        onScheduleInputChange();
         });
     }
 
-    populateTimeDatalist();
-    attachTimeMask(startTimeInput);
-    attachTimeMask(endTimeInput);
+    repeatModeSelect?.addEventListener('change', () => {
+        updateRepeatVisibility();
+        onScheduleInputChange();
+    });
+
+    document.querySelectorAll<HTMLInputElement>('input[name="weekday"]').forEach((cb) => {
+        cb.addEventListener('change', onScheduleInputChange);
+    });
+
+    initCustomTimeDropdown('startTime', onScheduleInputChange);
+    initCustomTimeDropdown('endTime', onScheduleInputChange);
+
+    // Закрытие выпадающего списка времени при клике вне его
+    document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.time-combo')) {
+        document.querySelectorAll<HTMLElement>('.time-menu').forEach((m) => {
+            m.hidden = true;
+        });
+        }
+    });
 
     if (roomSelect) {
         roomSelect.replaceChildren();
@@ -105,6 +200,54 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
         for (const room of rooms) {
         filterSelect.add(new Option(room.name, room.id));
         }
+    }
+}
+
+export function updateRoomAvailability(
+    rooms: Room[],
+    bookings: Booking[],
+    ignoreBookingId: string | null
+    ): void {
+    if (!roomSelect || !startDateInput || !endDateInput || !startTimeInput || !endTimeInput) return;
+
+    const candidate = {
+        startDate: startDateInput.value,
+        endDate: endDateInput.value,
+        startTime: startTimeInput.value.trim(),
+        endTime: endTimeInput.value.trim(),
+        repeatMode: (repeatModeSelect?.value as RepeatMode) || 'continuous',
+        weekdays: getSelectedWeekdays(),
+    };
+
+    const previousValue = roomSelect.value;
+    let firstAvailableId = '';
+
+    roomSelect.replaceChildren();
+
+    for (const room of rooms) {
+        const free = isRoomAvailable(room.id, candidate, bookings, ignoreBookingId ?? undefined);
+        const label = free
+        ? `${room.name} (до ${room.capacity} чел. • ${room.equipment})`
+        : `${room.name} — Занята на выбранное расписание`;
+
+        const option = new Option(label, room.id);
+        option.disabled = !free;
+        roomSelect.add(option);
+
+        if (free && !firstAvailableId) {
+        firstAvailableId = room.id;
+        }
+    }
+
+    const selectedOption = Array.from(roomSelect.options).find((o) => o.value === previousValue);
+    if (selectedOption && !selectedOption.disabled) {
+        roomSelect.value = previousValue;
+    } else if (firstAvailableId) {
+        roomSelect.value = firstAvailableId;
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = firstAvailableId === '';
     }
 }
 
@@ -128,6 +271,7 @@ export function setFormDates(dateStr: string): void {
         endDateInput.min = safeDate;
         endDateInput.value = safeDate;
     }
+    updateRepeatVisibility();
     titleInput?.focus();
 }
 
@@ -164,6 +308,9 @@ export function fillFormForEdit(booking: Booking): void {
         endDateInput.min = booking.startDate;
         endDateInput.value = booking.endDate;
     }
+    if (repeatModeSelect) repeatModeSelect.value = booking.repeatMode;
+    setSelectedWeekdays(booking.weekdays.length > 0 ? booking.weekdays : [3]);
+    updateRepeatVisibility();
     if (startTimeInput) startTimeInput.value = booking.startTime;
     if (endTimeInput) endTimeInput.value = booking.endTime;
     if (commentInput) commentInput.value = booking.comment;
@@ -183,6 +330,9 @@ export function resetFormMode(defaultUserName = ''): void {
         endDateInput.min = today;
         endDateInput.value = today;
     }
+    if (repeatModeSelect) repeatModeSelect.value = 'continuous';
+    setSelectedWeekdays([3]);
+    updateRepeatVisibility();
     if (startTimeInput) startTimeInput.value = '10:00';
     if (endTimeInput) endTimeInput.value = '11:00';
 
@@ -199,15 +349,21 @@ export function showErrorToast(message: string): void {
 
 export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
     const fd = new FormData(form);
+    const startDate = String(fd.get('startDate') ?? '');
+    const endDate = String(fd.get('endDate') ?? '');
+    const repeatMode =
+        startDate === endDate ? 'continuous' : ((fd.get('repeatMode') as RepeatMode) || 'continuous');
     return {
         roomId: String(fd.get('roomId') ?? ''),
         title: String(fd.get('title') ?? '').trim(),
         userName: String(fd.get('userName') ?? '').trim(),
         comment: String(fd.get('comment') ?? '').trim(),
-        startDate: String(fd.get('startDate') ?? ''),
-        endDate: String(fd.get('endDate') ?? ''),
+        startDate,
+        endDate,
         startTime: String(fd.get('startTime') ?? '').trim(),
         endTime: String(fd.get('endTime') ?? '').trim(),
+        repeatMode,
+        weekdays: repeatMode === 'custom' ? getSelectedWeekdays() : [],
     };
 }
 
@@ -259,9 +415,17 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     timeTag.textContent =
         booking.startDate === booking.endDate
         ? `${booking.startDate} · ${booking.startTime}–${booking.endTime}`
-        : `${booking.startDate} ${booking.startTime} → ${booking.endDate} ${booking.endTime}`;
+        : `${booking.startDate} → ${booking.endDate} · ${booking.startTime}–${booking.endTime}`;
 
     top.append(roomTag, timeTag);
+
+    const repeatLabel = formatRepeatBadge(booking.repeatMode, booking.weekdays);
+    if (repeatLabel) {
+        const repTag = document.createElement('span');
+        repTag.className = 'repeat-tag';
+        repTag.textContent = `🔁 ${repeatLabel}`;
+        top.append(repTag);
+    }
 
     const title = document.createElement('div');
     title.className = 'booking-title';
@@ -298,60 +462,4 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     actions.append(editBtn, cancelBtn);
     li.append(info, actions);
     return li;
-}
-
-/** Обновляет список переговорных в форме: блокирует занятые на выбранные даты/время */
-export function updateRoomAvailability(
-    rooms: Room[],
-    bookings: Booking[],
-    ignoreBookingId: string | null
-    ): void {
-    if (!roomSelect || !startDateInput || !endDateInput || !startTimeInput || !endTimeInput) return;
-
-    const startDate = startDateInput.value;
-    const endDate = endDateInput.value;
-    const startTime = startTimeInput.value.trim();
-    const endTime = endTimeInput.value.trim();
-
-    const previousValue = roomSelect.value;
-    let firstAvailableId = '';
-
-    roomSelect.replaceChildren();
-
-    for (const room of rooms) {
-        const free = isRoomAvailable(
-        room.id,
-        startDate,
-        endDate,
-        startTime,
-        endTime,
-        bookings,
-        ignoreBookingId ?? undefined
-        );
-
-        const label = free
-        ? `${room.name} (до ${room.capacity} чел. • ${room.equipment})`
-        : `${room.name} — Занята на выбранное время`;
-
-        const option = new Option(label, room.id);
-        option.disabled = !free;
-        roomSelect.add(option);
-
-        if (free && !firstAvailableId) {
-        firstAvailableId = room.id;
-        }
-    }
-
-    // Если ранее выбранная комната осталась свободной — сохраняем выбор, иначе переключаем на первую свободную
-    const selectedOption = Array.from(roomSelect.options).find((o) => o.value === previousValue);
-    if (selectedOption && !selectedOption.disabled) {
-        roomSelect.value = previousValue;
-    } else if (firstAvailableId) {
-        roomSelect.value = firstAvailableId;
-    }
-
-    // Если заняты вообще все комнаты — блокируем кнопку отправки
-    if (submitBtn) {
-        submitBtn.disabled = firstAvailableId === '';
-    }
 }

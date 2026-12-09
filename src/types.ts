@@ -5,16 +5,20 @@ export interface Room {
     equipment: string;
 }
 
+export type RepeatMode = 'continuous' | 'weekdays' | 'custom';
+
 export interface Booking {
     id: string;
     roomId: string;
     userName: string;
     title: string;
-    comment: string;   // необязательный комментарий
-    startDate: string; // "YYYY-MM-DD"
-    endDate: string;   // "YYYY-MM-DD"
-    startTime: string; // "HH:MM"
-    endTime: string;   // "HH:MM"
+    comment: string;
+    startDate: string;   // "YYYY-MM-DD"
+    endDate: string;     // "YYYY-MM-DD"
+    startTime: string;   // "HH:MM"
+    endTime: string;     // "HH:MM"
+    repeatMode: RepeatMode;
+    weekdays: number[];  // 1=Пн, 2=Вт, 3=Ср, 4=Чт, 5=Пт, 6=Сб, 0=Вс
 }
 
 export type CreateBookingInput = Omit<Booking, 'id'>;
@@ -36,4 +40,4 @@ export interface BookingSource {
     create(input: CreateBookingInput): Promise<Booking>;
     update(id: string, input: CreateBookingInput): Promise<Booking>;
     remove(id: string): Promise<void>;
-}
+    }

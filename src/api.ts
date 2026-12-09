@@ -13,7 +13,14 @@ export const ROOMS: Room[] = [
 const sleep = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function normalizeBooking(raw: Record<string, unknown>): Booking {
-    const fallbackDate = typeof raw.date === 'string' ? raw.date : '2026-12-09';
+    const fallbackDate = typeof raw.date === 'string' ? raw.date : '2026-12-10';
+    const mode = raw.repeatMode;
+    const repeatMode =
+        mode === 'weekdays' || mode === 'custom' || mode === 'continuous' ? mode : 'continuous';
+    const weekdays = Array.isArray(raw.weekdays)
+        ? raw.weekdays.map(Number).filter((n) => n >= 0 && n <= 6)
+        : [];
+
     return {
         id: String(raw.id ?? ''),
         roomId: String(raw.roomId ?? 'alpha'),
@@ -24,8 +31,11 @@ function normalizeBooking(raw: Record<string, unknown>): Booking {
         endDate: typeof raw.endDate === 'string' ? raw.endDate : fallbackDate,
         startTime: String(raw.startTime ?? '10:00'),
         endTime: String(raw.endTime ?? '11:00'),
+        repeatMode,
+        weekdays,
     };
 }
+
 
 export function createBookingApi(baseUrl = API_BASE_URL): BookingSource {
     if (baseUrl.trim() !== '') {

@@ -1,4 +1,4 @@
-import { Booking, CreateBookingInput } from './types';
+import { Booking, CreateBookingInput, RepeatMode } from './types';
 
 export function getLocalDateString(yearsOffset = 0): string {
     const d = new Date();
@@ -25,40 +25,89 @@ export function toTimestamp(dateStr: string, timeStr: string): number {
         return NaN;
     }
     return date.getTime();
-    }
+}
+
+export function timeToMinutes(timeStr: string): number {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeStr.trim());
+    if (!match) return NaN;
+    return Number(match[1]) * 60 + Number(match[2]);
+}
 
 export function isOverlapping(startA: number, endA: number, startB: number, endB: number): boolean {
     return startA < endB && endA > startB;
 }
 
-/** Проверяет, свободна ли конкретная переговорная на указанный период дат и времени */
+function parseYmdToDate(dateStr: string): Date {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function formatDateToYmd(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function expandBookingIntervals(
+    b: Pick<Booking, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'repeatMode' | 'weekdays'>
+    ): Array<{ date: string; startTs: number; endTs: number }> {
+    if (b.repeatMode === 'continuous' || b.startDate === b.endDate) {
+        const startTs = toTimestamp(b.startDate, b.startTime);
+        const endTs = toTimestamp(b.endDate, b.endTime);
+        return Number.isNaN(startTs) || Number.isNaN(endTs) ? [] : [{ date: b.startDate, startTs, endTs }];
+    }
+
+    const allowedDays = b.repeatMode === 'weekdays' ? [1, 2, 3, 4, 5] : b.weekdays;
+    const result: Array<{ date: string; startTs: number; endTs: number }> = [];
+
+    const cur = parseYmdToDate(b.startDate);
+    const end = parseYmdToDate(b.endDate);
+
+    while (cur <= end) {
+        if (allowedDays.includes(cur.getDay())) {
+        const dateStr = formatDateToYmd(cur);
+        const startTs = toTimestamp(dateStr, b.startTime);
+        const endTs = toTimestamp(dateStr, b.endTime);
+        if (!Number.isNaN(startTs) && !Number.isNaN(endTs) && startTs < endTs) {
+            result.push({ date: dateStr, startTs, endTs });
+        }
+        }
+        cur.setDate(cur.getDate() + 1);
+    }
+
+    return result;
+}
+
+export function occursOnDate(booking: Booking, dateStr: string): boolean {
+    if (dateStr < booking.startDate || dateStr > booking.endDate) return false;
+    if (booking.repeatMode === 'continuous' || booking.startDate === booking.endDate) return true;
+
+    const dayOfWeek = parseYmdToDate(dateStr).getDay();
+    if (booking.repeatMode === 'weekdays') {
+        return dayOfWeek >= 1 && dayOfWeek <= 5;
+    }
+    return booking.weekdays.includes(dayOfWeek);
+}
+
 export function isRoomAvailable(
     roomId: string,
-    startDate: string,
-    endDate: string,
-    startTime: string,
-    endTime: string,
+    candidate: Omit<CreateBookingInput, 'roomId' | 'userName' | 'title' | 'comment'>,
     existing: Booking[],
     ignoreBookingId?: string
     ): boolean {
-    const startTs = toTimestamp(startDate, startTime);
-    const endTs = toTimestamp(endDate, endTime);
+    const newIntervals = expandBookingIntervals(candidate);
+    if (newIntervals.length === 0) return true;
 
-    // Если дата или время ещё не дописаны полностью, не блокируем выбор
-    if (Number.isNaN(startTs) || Number.isNaN(endTs) || startTs >= endTs) {
-        return true;
+    const sameRoom = existing.filter((b) => b.roomId === roomId && b.id !== ignoreBookingId);
+    for (const item of sameRoom) {
+        const existingIntervals = expandBookingIntervals(item);
+        for (const a of newIntervals) {
+        for (const b of existingIntervals) {
+            if (isOverlapping(a.startTs, a.endTs, b.startTs, b.endTs)) {
+            return false;
+            }
+        }
+        }
     }
-
-    return !existing
-        .filter((b) => b.roomId === roomId && b.id !== ignoreBookingId)
-        .some((b) =>
-        isOverlapping(
-            startTs,
-            endTs,
-            toTimestamp(b.startDate, b.startTime),
-            toTimestamp(b.endDate, b.endTime)
-        )
-        );
+    return true;
 }
 
 export function validateBooking(
@@ -93,30 +142,34 @@ export function validateBooking(
         throw new Error('Дата окончания не может быть раньше даты начала.');
     }
 
-    if (startTs >= endTs) {
+    if (input.repeatMode !== 'continuous' && input.startDate !== input.endDate) {
+        if (timeToMinutes(input.startTime) >= timeToMinutes(input.endTime)) {
+        throw new Error('Для повторяющихся встреч время окончания должно быть позже времени начала.');
+        }
+        if (input.repeatMode === 'custom' && input.weekdays.length === 0) {
+        throw new Error('Выберите хотя бы один день недели для повторения.');
+        }
+        if (expandBookingIntervals(input).length === 0) {
+        throw new Error('В выбранном диапазоне дат нет ни одного подходящего дня недели.');
+        }
+    } else if (startTs >= endTs) {
         throw new Error('Момент окончания должен быть позже момента начала.');
     }
 
-    const conflict = existing
-        .filter((b) => b.roomId === input.roomId && b.id !== ignoreBookingId)
-        .find((b) =>
-        isOverlapping(
-            startTs,
-            endTs,
-            toTimestamp(b.startDate, b.startTime),
-            toTimestamp(b.endDate, b.endTime)
-        )
-        );
+    const newIntervals = expandBookingIntervals(input);
+    const sameRoom = existing.filter((b) => b.roomId === input.roomId && b.id !== ignoreBookingId);
 
-    if (conflict) {
-        const period =
-        conflict.startDate === conflict.endDate
-            ? `${conflict.startDate} с ${conflict.startTime} до ${conflict.endTime}`
-            : `с ${conflict.startDate} (${conflict.startTime}) по ${conflict.endDate} (${conflict.endTime})`;
-
-        throw new Error(
-        `Аудитория занята ${period} — ${conflict.userName}: «${conflict.title}».`
-        );
+    for (const b of sameRoom) {
+        const existingIntervals = expandBookingIntervals(b);
+        for (const a of newIntervals) {
+        for (const slot of existingIntervals) {
+            if (isOverlapping(a.startTs, a.endTs, slot.startTs, slot.endTs)) {
+            throw new Error(
+                `Конфликт ${a.date} (${input.startTime}–${input.endTime}) с бронью «${b.title}» (${b.userName}).`
+            );
+            }
+        }
+        }
     }
 }
 
@@ -124,4 +177,23 @@ export function sortBookings(bookings: Booking[]): Booking[] {
     return [...bookings].sort(
         (a, b) => toTimestamp(a.startDate, a.startTime) - toTimestamp(b.startDate, b.startTime)
     );
+}
+
+const DAY_NAMES: Record<number, string> = {
+    1: 'Пн',
+    2: 'Вт',
+    3: 'Ср',
+    4: 'Чт',
+    5: 'Пт',
+    6: 'Сб',
+    0: 'Вс',
+};
+
+export function formatRepeatBadge(mode: RepeatMode, weekdays: number[]): string {
+    if (mode === 'weekdays') return 'Пн–Пт';
+    if (mode === 'custom' && weekdays.length > 0) {
+        const ordered = [1, 2, 3, 4, 5, 6, 0].filter((d) => weekdays.includes(d));
+        return `По: ${ordered.map((d) => DAY_NAMES[d]).join(', ')}`;
+    }
+    return '';
 }
