@@ -1,10 +1,12 @@
-    <!doctype html>
-    <html lang="ru">
+<!doctype html>
+<html lang="ru">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <link rel="icon" href="data:," />
         <title>Бронирование переговорных</title>
+      <script type="module" crossorigin src="/project-6/assets/index-zEto9W7k.js"></script>
+      <link rel="stylesheet" crossorigin href="/project-6/assets/index-DrHTAKEI.css">
     </head>
     <body>
         <main id="app">
@@ -22,7 +24,7 @@
         </div>
 
         <!-- Экран входа -->
-        <section id="view-auth" class="center-box" hidden>
+        <section id="view-auth" class="center-box">
             <h1>Вход в систему</h1>
             <p class="subtitle auth-hint">Введите имя и любой пароль, чтобы управлять бронированиями</p>
             <div id="auth-error" class="toast" role="alert"></div>
@@ -101,7 +103,7 @@
                 <div id="cal-grid" class="cal-grid"></div>
                 <div class="cal-sidebar">
                 <h3 id="cal-day-title">Расписание аудиторий</h3>
-                <div id="outlook-schedule" class="outlook-grid"></div>
+                <div id="outlook-schedule" class="cal-day-details"></div>
                 </div>
             </div>
             </section>
@@ -248,3 +250,11 @@
                 </select>
                 </div>
 
+                <ul id="booking-list" class="booking-list"></ul>
+                <div id="empty-state" class="empty-state" hidden>Броней пока нет</div>
+            </section>
+            </div>
+        </section>
+        </main>
+    </body>
+</html>
