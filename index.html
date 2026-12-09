@@ -1,5 +1,5 @@
-<!doctype html>
-<html lang="ru">
+    <!doctype html>
+    <html lang="ru">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -139,7 +139,6 @@
                     />
                 </div>
 
-                <!-- Строка 1: Даты начала и окончания -->
                 <div class="row-2">
                     <div class="field">
                     <label for="startDate">Дата начала</label>
@@ -151,7 +150,6 @@
                     </div>
                 </div>
 
-                <!-- Повторения при многодневном бронировании -->
                 <div id="repeat-block" class="field" hidden>
                     <label for="repeatMode">Повторение в выбранный период</label>
                     <select id="repeatMode" name="repeatMode">
@@ -171,7 +169,6 @@
                     </div>
                 </div>
 
-                <!-- Строка 2 (ниже дат): Время начала и окончания с кнопкой раскрытия списка -->
                 <div class="row-2">
                     <div class="field">
                     <label for="startTime">Время начала</label>
@@ -246,3 +243,8 @@
             <section class="panel">
                 <div class="list-header">
                 <h2>Расписание (<span id="bookings-count">0</span>)</h2>
+                <select id="room-filter" class="filter-select" aria-label="Фильтр по комнате">
+                    <option value="all">Все переговорные</option>
+                </select>
+                </div>
+
