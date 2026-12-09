@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Бронирование переговорных</title>
+    <script type="module" crossorigin src="./assets/index-8dRe8C6p.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BiAcjHH_.css">
+  </head>
+  <body>
+    <main id="app">
+      <!-- Экран загрузки -->
+      <section id="view-loading" class="center-box">
+        <div class="spinner"></div>
+        <p>Загружаем расписание переговорных...</p>
+      </section>
+
+      <!-- Экран ошибки загрузки -->
+      <section id="view-error" class="center-box error-card" hidden>
+        <h2>Не удалось загрузить данные</h2>
+        <p id="load-error-text"></p>
+        <button id="reload-btn" class="btn btn-primary" type="button">Повторить попытку</button>
+      </section>
+
+      <!-- Основной экран приложения -->
+      <section id="view-ready" hidden>
+        <header class="header">
+          <h1>Бронирование переговорных</h1>
+          <p class="subtitle">
+            Источник данных: <span id="source-badge" class="badge"></span>
+          </p>
+        </header>
+
+        <div id="toast-error" class="toast" role="alert"></div>
+
+        <div class="layout">
+          <section class="panel">
+            <h2>Новая бронь</h2>
+            <form id="booking-form" class="form">
+              <div class="field">
+                <label for="roomId">Переговорная</label>
+                <select id="roomId" name="roomId" required></select>
+              </div>
+
+              <div class="field">
+                <label for="title">Тема встречи</label>
+                <input id="title" name="title" type="text" placeholder="Еженедельное планирование" required />
+              </div>
+
+              <div class="field">
+                <label for="userName">Организатор</label>
+                <input id="userName" name="userName" type="text" placeholder="Ольга Смирнова" required />
+              </div>
+
+              <div class="field">
+                <label for="date">Дата</label>
+                <input id="date" name="date" type="date" required />
+              </div>
+
+              <div class="row-2">
+                <div class="field">
+                  <label for="startTime">Начало</label>
+                  <input id="startTime" name="startTime" type="time" value="10:00" required />
+                </div>
+                <div class="field">
+                  <label for="endTime">Окончание</label>
+                  <input id="endTime" name="endTime" type="time" value="11:00" required />
+                </div>
+              </div>
+
+              <button type="submit" id="submit-btn" class="btn btn-primary">Забронировать</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="list-header">
+              <h2>Расписание (<span id="bookings-count">0</span>)</h2>
+              <select id="room-filter" class="filter-select" aria-label="Фильтр по комнате">
+                <option value="all">Все переговорные</option>
+              </select>
+            </div>
+
+            <div id="empty-state" class="empty-state" hidden>
+              На выбранных условиях бронирований пока нет.
+            </div>
+            <ul id="booking-list" class="booking-list"></ul>
+          </section>
+        </div>
+      </section>
+    </main>
+
+  </body>
+</html>
