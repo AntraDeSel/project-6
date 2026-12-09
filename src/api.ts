@@ -3,7 +3,7 @@ import { Booking, BookingSource, CreateBookingInput, Room } from './types';
 // Укажите здесь адрес вашего ресурса из MockAPI.io (как в практике 4.2 / 5.2),
 // например: 'https://mockapi.io'
 // Если оставить строку пустой '', используется встроенное хранилище localStorage.
-export const API_BASE_URL = '';
+export const API_BASE_URL = 'https://6b19467b024dcaf4a4c20b83.mockapi.io/bookings';
 
 const STORAGE_KEY = 'meeting_rooms_db_v1';
 
