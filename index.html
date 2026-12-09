@@ -3,9 +3,8 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="icon" href="data:," />
         <title>Бронирование переговорных</title>
-      <script type="module" crossorigin src="./assets/index-DltM6fwQ.js"></script>
-      <link rel="stylesheet" crossorigin href="./assets/index-HnTa1yR0.css">
     </head>
     <body>
         <main id="app">
@@ -85,7 +84,7 @@
 
             <div id="toast-error" class="toast" role="alert"></div>
 
-            <!-- Визуальный календарь занятости -->
+            <!-- Визуальный календарь занятости в стиле Outlook -->
             <section id="calendar-section" class="panel calendar-panel" hidden>
             <div class="cal-topbar">
                 <div class="cal-nav">
@@ -101,8 +100,8 @@
             <div class="cal-layout">
                 <div id="cal-grid" class="cal-grid"></div>
                 <div class="cal-sidebar">
-                <h3 id="cal-day-title">Занятость</h3>
-                <div id="cal-day-details" class="cal-day-details"></div>
+                <h3 id="cal-day-title">Расписание аудиторий</h3>
+                <div id="outlook-schedule" class="outlook-grid"></div>
                 </div>
             </div>
             </section>
@@ -122,7 +121,7 @@
                     id="title"
                     name="title"
                     type="text"
-                    placeholder="Стратегическая сессия"
+                    placeholder="Показ мультфильмов"
                     autocomplete="off"
                     required
                     />
@@ -140,6 +139,7 @@
                     />
                 </div>
 
+                <!-- Строка 1: Даты начала и окончания -->
                 <div class="row-2">
                     <div class="field">
                     <label for="startDate">Дата начала</label>
@@ -151,34 +151,76 @@
                     </div>
                 </div>
 
+                <!-- Повторения при многодневном бронировании -->
+                <div id="repeat-block" class="field" hidden>
+                    <label for="repeatMode">Повторение в выбранный период</label>
+                    <select id="repeatMode" name="repeatMode">
+                    <option value="continuous">Непрерывно (каждый день)</option>
+                    <option value="weekdays">Только по будням (Пн–Пт)</option>
+                    <option value="custom">По выбранным дням недели</option>
+                    </select>
+
+                    <div id="weekdays-picker" class="weekdays-picker" hidden>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="1" /><span>Пн</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="2" /><span>Вт</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="3" checked /><span>Ср</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="4" /><span>Чт</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="5" /><span>Пт</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="6" /><span>Сб</span></label>
+                    <label class="day-chip"><input type="checkbox" name="weekday" value="0" /><span>Вс</span></label>
+                    </div>
+                </div>
+
+                <!-- Строка 2 (ниже дат): Время начала и окончания с кнопкой раскрытия списка -->
                 <div class="row-2">
                     <div class="field">
-                    <label for="startTime">Время начала (00:00–23:59)</label>
-                    <input
+                    <label for="startTime">Время начала</label>
+                    <div class="time-combo">
+                        <input
                         id="startTime"
                         name="startTime"
                         type="text"
-                        list="time-options"
                         value="10:00"
                         placeholder="10:00"
                         maxlength="5"
                         autocomplete="off"
                         required
-                    />
+                        />
+                        <button
+                        type="button"
+                        class="time-drop-btn"
+                        data-time-toggle="startTime"
+                        aria-label="Выбрать время начала из списка"
+                        >
+                        ▾
+                        </button>
+                        <div id="menu-startTime" class="time-menu" hidden></div>
                     </div>
+                    </div>
+
                     <div class="field">
-                    <label for="endTime">Время окончания (00:00–23:59)</label>
-                    <input
+                    <label for="endTime">Время окончания</label>
+                    <div class="time-combo">
+                        <input
                         id="endTime"
                         name="endTime"
                         type="text"
-                        list="time-options"
                         value="11:00"
                         placeholder="11:00"
                         maxlength="5"
                         autocomplete="off"
                         required
-                    />
+                        />
+                        <button
+                        type="button"
+                        class="time-drop-btn"
+                        data-time-toggle="endTime"
+                        aria-label="Выбрать время окончания из списка"
+                        >
+                        ▾
+                        </button>
+                        <div id="menu-endTime" class="time-menu" hidden></div>
+                    </div>
                     </div>
                 </div>
 
@@ -192,8 +234,6 @@
                     ></textarea>
                 </div>
 
-                <datalist id="time-options"></datalist>
-
                 <div class="form-actions">
                     <button type="submit" id="submit-btn" class="btn btn-primary">Забронировать</button>
                     <button type="button" id="cancel-edit-btn" class="btn btn-ghost" hidden>
@@ -206,19 +246,3 @@
             <section class="panel">
                 <div class="list-header">
                 <h2>Расписание (<span id="bookings-count">0</span>)</h2>
-                <select id="room-filter" class="filter-select" aria-label="Фильтр по комнате">
-                    <option value="all">Все переговорные</option>
-                </select>
-                </div>
-
-                <div id="empty-state" class="empty-state" hidden>
-                На выбранных условиях бронирований пока нет.
-                </div>
-                <ul id="booking-list" class="booking-list"></ul>
-            </section>
-            </div>
-        </section>
-        </main>
-
-    </body>
-</html>
