@@ -10,18 +10,46 @@ const sourceBadge = document.getElementById('source-badge')!;
 
 const roomSelect = document.getElementById('roomId') as HTMLSelectElement;
 const filterSelect = document.getElementById('room-filter') as HTMLSelectElement;
-const dateInput = document.getElementById('date') as HTMLInputElement;
+const startDateInput = document.getElementById('startDate') as HTMLInputElement;
+const endDateInput = document.getElementById('endDate') as HTMLInputElement;
+const startTimeSelect = document.getElementById('startTime') as HTMLSelectElement;
+const endTimeSelect = document.getElementById('endTime') as HTMLSelectElement;
 
 const countEl = document.getElementById('bookings-count')!;
 const emptyEl = document.getElementById('empty-state')!;
 const listEl = document.getElementById('booking-list')!;
 
+/** Генерирует конечный список слотов с 08:00 до 21:00 с шагом 30 минут (без бесконечной прокрутки) */
+function populateTimeSlots(select: HTMLSelectElement, defaultValue: string): void {
+    select.replaceChildren();
+    for (let hour = 8; hour <= 21; hour++) {
+        for (const min of) {
+        if (hour === 21 && min === 30) continue;
+        const label = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        select.add(new Option(label, label, false, label === defaultValue));
+        }
+    }
+}
+
 export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
     sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
-    dateInput.value = new Date().toISOString().slice(0, 10);
+
+    const today = new Date().toISOString().slice(0, 10);
+    startDateInput.value = today;
+    endDateInput.value = today;
+
+    // Если дата начала сдвинулась вперёд дальше даты окончания — подтягиваем дату окончания
+    startDateInput.addEventListener('change', () => {
+        if (endDateInput.value < startDateInput.value) {
+        endDateInput.value = startDateInput.value;
+        }
+    });
+
+    populateTimeSlots(startTimeSelect, '10:00');
+    populateTimeSlots(endTimeSelect, '11:00');
 
     roomSelect.replaceChildren();
-    filterSelect.length = 1; // оставляем первый пункт "Все переговорные"
+    filterSelect.length = 1;
 
     for (const room of rooms) {
         roomSelect.add(new Option(`${room.name} (до ${room.capacity} чел. • ${room.equipment})`, room.id));
@@ -32,7 +60,7 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
 export function showErrorToast(message: string): void {
     toastEl.textContent = message;
     toastEl.classList.toggle('visible', Boolean(message));
-}
+    }
 
 export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
     const fd = new FormData(form);
@@ -40,9 +68,10 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
         roomId: String(fd.get('roomId') ?? ''),
         title: String(fd.get('title') ?? '').trim(),
         userName: String(fd.get('userName') ?? '').trim(),
-        date: String(fd.get('date') ?? ''),
+        startDate: String(fd.get('startDate') ?? ''),
+        endDate: String(fd.get('endDate') ?? ''),
         startTime: String(fd.get('startTime') ?? ''),
-    endTime: String(fd.get('endTime') ?? ''),
+        endTime: String(fd.get('endTime') ?? ''),
     };
 }
 
@@ -61,8 +90,8 @@ export function renderScreen(state: AppState, selectedRoomId: string): void {
     const roomById = new Map(state.rooms.map((r) => [r.id, r.name]));
     const visible =
         selectedRoomId === 'all'
-            ? state.bookings
-            : state.bookings.filter((b) => b.roomId === selectedRoomId);
+        ? state.bookings
+        : state.bookings.filter((b) => b.roomId === selectedRoomId);
 
     countEl.textContent = String(visible.length);
     emptyEl.hidden = visible.length > 0;
@@ -85,7 +114,10 @@ function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
 
     const timeTag = document.createElement('span');
     timeTag.className = 'time-tag';
-    timeTag.textContent = `${booking.date} · ${booking.startTime}–${booking.endTime}`;
+    timeTag.textContent =
+        booking.startDate === booking.endDate
+        ? `${booking.startDate} · ${booking.startTime}–${booking.endTime}`
+        : `${booking.startDate} ${booking.startTime} → ${booking.endDate} ${booking.endTime}`;
 
     top.append(roomTag, timeTag);
 

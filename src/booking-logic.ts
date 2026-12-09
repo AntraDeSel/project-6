@@ -1,9 +1,12 @@
 import { Booking, CreateBookingInput } from './types';
 
-export function timeToMinutes(time: string): number {
-    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time.trim());
-    if (!match) return NaN;
-    return Number(match[1]) * 60 + Number(match[2]);
+/** Переводит дату "YYYY-MM-DD" и время "HH:MM" в единую временную метку (мс) */
+export function toTimestamp(dateStr: string, timeStr: string): number {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return NaN;
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeStr.trim())) return NaN;
+
+    const ts = Date.parse(`${dateStr.trim()}T${timeStr.trim()}:00`);
+    return ts;
 }
 
 export function isOverlapping(startA: number, endA: number, startB: number, endB: number): boolean {
@@ -14,33 +17,48 @@ export function validateBooking(input: CreateBookingInput, existing: Booking[]):
     if (!input.roomId) throw new Error('Выберите переговорную.');
     if (!input.userName.trim()) throw new Error('Укажите ваше имя.');
     if (!input.title.trim()) throw new Error('Укажите тему встречи.');
-    if (!input.date) throw new Error('Выберите дату бронирования.');
+    if (!input.startDate || !input.endDate) throw new Error('Укажите даты начала и окончания.');
 
-    const start = timeToMinutes(input.startTime);
-    const end = timeToMinutes(input.endTime);
+    const startTs = toTimestamp(input.startDate, input.startTime);
+    const endTs = toTimestamp(input.endDate, input.endTime);
 
-    if (Number.isNaN(start) || Number.isNaN(end)) {
-        throw new Error('Некорректный формат времени.');
+    if (Number.isNaN(startTs) || Number.isNaN(endTs)) {
+        throw new Error('Некорректный формат даты или времени.');
     }
-    if (start >= end) {
-        throw new Error('Время окончания должно быть позже времени начала.');
+
+    if (input.endDate < input.startDate) {
+        throw new Error('Дата окончания не может быть раньше даты начала.');
+    }
+
+    if (startTs >= endTs) {
+        throw new Error('Момент окончания должен быть позже момента начала.');
     }
 
     const conflict = existing
-        .filter((b) => b.roomId === input.roomId && b.date === input.date)
-        .find((b) => isOverlapping(start, end, timeToMinutes(b.startTime), timeToMinutes(b.endTime)));
+        .filter((b) => b.roomId === input.roomId)
+        .find((b) =>
+        isOverlapping(
+            startTs,
+            endTs,
+            toTimestamp(b.startDate, b.startTime),
+            toTimestamp(b.endDate, b.endTime)
+        )
+        );
 
     if (conflict) {
+        const period =
+        conflict.startDate === conflict.endDate
+            ? `${conflict.startDate} с ${conflict.startTime} до ${conflict.endTime}`
+            : `с ${conflict.startDate} (${conflict.startTime}) по ${conflict.endDate} (${conflict.endTime})`;
+
         throw new Error(
-        `Переговорная занята с ${conflict.startTime} до ${conflict.endTime} (${conflict.userName}: «${conflict.title}»).`
+        `Аудитория занята ${period} — ${conflict.userName}: «${conflict.title}».`
         );
     }
-}
+    }
 
-export function sortBookings(bookings: Booking[]): Booking[] {
-    return [...bookings].sort((a, b) => {
-        const dateDiff = a.date.localeCompare(b.date);
-        if (dateDiff !== 0) return dateDiff;
-        return timeToMinutes(a.startTime) - timeToMinutes(b.startTime);
-    });
+    export function sortBookings(bookings: Booking[]): Booking[] {
+    return [...bookings].sort(
+        (a, b) => toTimestamp(a.startDate, a.startTime) - toTimestamp(b.startDate, b.startTime)
+    );
 }

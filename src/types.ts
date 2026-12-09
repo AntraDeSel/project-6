@@ -10,7 +10,8 @@ export interface Booking {
     roomId: string;
     userName: string;
     title: string;
-    date: string;      // "YYYY-MM-DD"
+    startDate: string; // "YYYY-MM-DD"
+    endDate: string;   // "YYYY-MM-DD"
     startTime: string; // "HH:MM"
     endTime: string;   // "HH:MM"
 }
