@@ -7,8 +7,50 @@
     </head>
     <body>
         <main id="app">
+        <!-- Верхняя панель с темой и профилем -->
+        <div class="topbar">
+            <span class="brand-mini">MeetingRooms</span>
+            <div class="topbar-actions">
+            <span id="user-badge" class="user-pill" hidden></span>
+            <button id="theme-toggle" class="btn btn-ghost" type="button">🌙 Тёмная тема</button>
+            <button id="logout-btn" class="btn btn-ghost" type="button" hidden>Выйти</button>
+            </div>
+        </div>
+
+        <!-- Экран простой регистрации / входа -->
+        <section id="view-auth" class="center-box" hidden>
+            <h1>Вход в систему</h1>
+            <p class="subtitle auth-hint">Введите имя и любой пароль, чтобы управлять бронированиями</p>
+            <div id="auth-error" class="toast" role="alert"></div>
+            <form id="auth-form" class="form">
+            <div class="field">
+                <label for="authName">Ваше имя</label>
+                <input
+                id="authName"
+                name="authName"
+                type="text"
+                placeholder="Ольга Смирнова"
+                autocomplete="name"
+                required
+                />
+            </div>
+            <div class="field">
+                <label for="authPassword">Пароль (любой)</label>
+                <input
+                id="authPassword"
+                name="authPassword"
+                type="password"
+                placeholder="••••"
+                autocomplete="current-password"
+                required
+                />
+            </div>
+            <button type="submit" class="btn btn-primary">Войти / Зарегистрироваться</button>
+            </form>
+        </section>
+
         <!-- Экран загрузки -->
-        <section id="view-loading" class="center-box">
+        <section id="view-loading" class="center-box" hidden>
             <div class="spinner"></div>
             <p>Загружаем расписание переговорных...</p>
         </section>
@@ -33,7 +75,7 @@
 
             <div class="layout">
             <section class="panel">
-                <h2>Новая бронь</h2>
+                <h2 id="form-heading">Новая бронь</h2>
                 <form id="booking-form" class="form">
                 <div class="field">
                     <label for="roomId">Переговорная</label>
@@ -106,9 +148,24 @@
                     </div>
                 </div>
 
+                <div class="field">
+                    <label for="comment">Комментарий (необязательно)</label>
+                    <textarea
+                    id="comment"
+                    name="comment"
+                    rows="2"
+                    placeholder="Например: понадобится кликер и вода на 6 человек"
+                    ></textarea>
+                </div>
+
                 <datalist id="time-options"></datalist>
 
-                <button type="submit" id="submit-btn" class="btn btn-primary">Забронировать</button>
+                <div class="form-actions">
+                    <button type="submit" id="submit-btn" class="btn btn-primary">Забронировать</button>
+                    <button type="button" id="cancel-edit-btn" class="btn btn-ghost" hidden>
+                    Отменить правку
+                    </button>
+                </div>
                 </form>
             </section>
 
