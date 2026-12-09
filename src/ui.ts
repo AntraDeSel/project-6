@@ -22,14 +22,15 @@ const listEl = document.getElementById('booking-list')!;
 /** Генерирует конечный список слотов с 08:00 до 21:00 с шагом 30 минут (без бесконечной прокрутки) */
 function populateTimeSlots(select: HTMLSelectElement, defaultValue: string): void {
     select.replaceChildren();
-    for (let hour = 8; hour <= 21; hour++) {
-        for (const min of) {
-        if (hour === 21 && min === 30) continue;
+    for (let totalMinutes = 8 * 60; totalMinutes <= 21 * 60; totalMinutes += 30) {
+        const hour = Math.floor(totalMinutes / 60);
+        const min = totalMinutes % 60;
         const label = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
         select.add(new Option(label, label, false, label === defaultValue));
-        }
     }
 }
+
+
 
 export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
     sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
