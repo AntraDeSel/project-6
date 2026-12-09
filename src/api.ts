@@ -1,8 +1,5 @@
 import { Booking, BookingSource, CreateBookingInput, Room } from './types';
 
-// Укажите здесь адрес вашего ресурса из MockAPI.io (как в практике 4.2 / 5.2),
-// например: 'https://mockapi.io'
-// Если оставить строку пустой '', используется встроенное хранилище localStorage.
 export const API_BASE_URL = 'https://6b19467b024dcaf4a4c20b83.mockapi.io/bookings';
 
 const STORAGE_KEY = 'meeting_rooms_db_v1';
@@ -15,35 +12,58 @@ export const ROOMS: Room[] = [
 
 const sleep = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function normalizeBooking(raw: Record<string, unknown>): Booking {
+    const fallbackDate = typeof raw.date === 'string' ? raw.date : '2026-12-09';
+    return {
+        id: String(raw.id ?? ''),
+        roomId: String(raw.roomId ?? 'alpha'),
+        userName: String(raw.userName ?? ''),
+        title: String(raw.title ?? ''),
+        comment: typeof raw.comment === 'string' ? raw.comment : '',
+        startDate: typeof raw.startDate === 'string' ? raw.startDate : fallbackDate,
+        endDate: typeof raw.endDate === 'string' ? raw.endDate : fallbackDate,
+        startTime: String(raw.startTime ?? '10:00'),
+        endTime: String(raw.endTime ?? '11:00'),
+    };
+}
+
 export function createBookingApi(baseUrl = API_BASE_URL): BookingSource {
-  // Режим реального REST API (MockAPI)
     if (baseUrl.trim() !== '') {
         return {
-            async load(): Promise<Booking[]> {
-                const res = await fetch(baseUrl);
-                if (!res.ok) throw new Error(`Ошибка сервера: ${res.status}`);
-                return res.json();
-            },
-            async create(input: CreateBookingInput): Promise<Booking> {
-                const res = await fetch(baseUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(input),
-                });
-                if (!res.ok) throw new Error('Не удалось сохранить бронь на сервере');
-                return res.json();
-            },
-            async remove(id: string): Promise<void> {
-                const res = await fetch(`${baseUrl}/${id}`, { method: 'DELETE' });
-                if (!res.ok) throw new Error('Не удалось отменить бронь на сервере');
-            },
+        async load(): Promise<Booking[]> {
+            const res = await fetch(baseUrl);
+            if (!res.ok) throw new Error(`Ошибка сервера: ${res.status}`);
+            const data: Record<string, unknown>[] = await res.json();
+            return data.map(normalizeBooking);
+        },
+        async create(input: CreateBookingInput): Promise<Booking> {
+            const res = await fetch(baseUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+            });
+            if (!res.ok) throw new Error('Не удалось сохранить бронь на сервере');
+            return normalizeBooking(await res.json());
+        },
+        async update(id: string, input: CreateBookingInput): Promise<Booking> {
+            const res = await fetch(`${baseUrl}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+            });
+            if (!res.ok) throw new Error('Не удалось обновить бронь на сервере');
+            return normalizeBooking(await res.json());
+        },
+        async remove(id: string): Promise<void> {
+            const res = await fetch(`${baseUrl}/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Не удалось отменить бронь на сервере');
+        },
         };
     }
 
-  // Режим локальной БД (localStorage) с имитацией сети
     const readDb = (): Booking[] => {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
+        return raw ? (JSON.parse(raw) as Record<string, unknown>[]).map(normalizeBooking) : [];
     };
 
     const writeDb = (items: Booking[]) => {
@@ -52,18 +72,24 @@ export function createBookingApi(baseUrl = API_BASE_URL): BookingSource {
 
     return {
         async load(): Promise<Booking[]> {
-            await sleep(350);
-            return readDb();
+        await sleep(350);
+        return readDb();
         },
         async create(input: CreateBookingInput): Promise<Booking> {
-            await sleep(250);
-            const created: Booking = { ...input, id: crypto.randomUUID() };
-            writeDb([...readDb(), created]);
-            return created;
+        await sleep(250);
+        const created: Booking = { ...input, id: crypto.randomUUID() };
+        writeDb([...readDb(), created]);
+        return created;
+        },
+        async update(id: string, input: CreateBookingInput): Promise<Booking> {
+        await sleep(250);
+        const updated: Booking = { ...input, id };
+        writeDb(readDb().map((item) => (item.id === id ? updated : item)));
+        return updated;
         },
         async remove(id: string): Promise<void> {
-            await sleep(200);
-            writeDb(readDb().filter((item) => item.id !== id));
+        await sleep(200);
+        writeDb(readDb().filter((item) => item.id !== id));
         },
     };
 }

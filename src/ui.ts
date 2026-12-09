@@ -1,15 +1,28 @@
 import { getLocalDateString } from './booking-logic';
-import { AppState, Booking, CreateBookingInput, Room } from './types';
+import { AppState, Booking, CreateBookingInput, Room, ThemeMode, UserSession } from './types';
 
+const viewAuth = document.getElementById('view-auth');
 const viewLoading = document.getElementById('view-loading');
 const viewError = document.getElementById('view-error');
 const viewReady = document.getElementById('view-ready');
+
+const userBadge = document.getElementById('user-badge');
+const logoutBtn = document.getElementById('logout-btn');
+const themeToggleBtn = document.getElementById('theme-toggle');
+const authErrorEl = document.getElementById('auth-error');
 
 const loadErrorText = document.getElementById('load-error-text');
 const toastEl = document.getElementById('toast-error');
 const sourceBadge = document.getElementById('source-badge');
 
+const formHeading = document.getElementById('form-heading');
+const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+const cancelEditBtn = document.getElementById('cancel-edit-btn') as HTMLButtonElement | null;
+
 const roomSelect = document.getElementById('roomId') as HTMLSelectElement | null;
+const titleInput = document.getElementById('title') as HTMLInputElement | null;
+const userNameInput = document.getElementById('userName') as HTMLInputElement | null;
+const commentInput = document.getElementById('comment') as HTMLTextAreaElement | null;
 const filterSelect = document.getElementById('room-filter') as HTMLSelectElement | null;
 const startDateInput = document.getElementById('startDate') as HTMLInputElement | null;
 const endDateInput = document.getElementById('endDate') as HTMLInputElement | null;
@@ -95,6 +108,70 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
     }
 }
 
+export function updateThemeButton(mode: ThemeMode): void {
+    if (!themeToggleBtn) return;
+    themeToggleBtn.textContent = mode === 'dark' ? '☀️ Светлая тема' : '🌙 Тёмная тема';
+    }
+
+    export function renderAuth(user: UserSession | null, authError = ''): void {
+    const isLoggedIn = user !== null;
+    if (viewAuth) viewAuth.hidden = isLoggedIn;
+    if (userBadge) {
+        userBadge.hidden = !isLoggedIn;
+        userBadge.textContent = user ? `👤 ${user.name}` : '';
+    }
+    if (logoutBtn) logoutBtn.hidden = !isLoggedIn;
+
+    if (authErrorEl) {
+        authErrorEl.textContent = authError;
+        authErrorEl.classList.toggle('visible', Boolean(authError));
+    }
+
+    if (!isLoggedIn) {
+        if (viewLoading) viewLoading.hidden = true;
+        if (viewError) viewError.hidden = true;
+        if (viewReady) viewReady.hidden = true;
+    } else if (userNameInput && !userNameInput.value.trim()) {
+        userNameInput.value = user.name;
+    }
+}
+
+export function fillFormForEdit(booking: Booking): void {
+    if (roomSelect) roomSelect.value = booking.roomId;
+    if (titleInput) titleInput.value = booking.title;
+    if (userNameInput) userNameInput.value = booking.userName;
+    if (startDateInput) startDateInput.value = booking.startDate;
+    if (endDateInput) {
+        endDateInput.min = booking.startDate;
+        endDateInput.value = booking.endDate;
+    }
+    if (startTimeInput) startTimeInput.value = booking.startTime;
+    if (endTimeInput) endTimeInput.value = booking.endTime;
+    if (commentInput) commentInput.value = booking.comment;
+
+    if (formHeading) formHeading.textContent = 'Редактирование брони';
+    if (submitBtn) submitBtn.textContent = 'Сохранить изменения';
+    if (cancelEditBtn) cancelEditBtn.hidden = false;
+}
+
+export function resetFormMode(defaultUserName = ''): void {
+    const today = getLocalDateString(0);
+    if (titleInput) titleInput.value = '';
+    if (userNameInput) userNameInput.value = defaultUserName;
+    if (commentInput) commentInput.value = '';
+    if (startDateInput) startDateInput.value = today;
+    if (endDateInput) {
+        endDateInput.min = today;
+        endDateInput.value = today;
+    }
+    if (startTimeInput) startTimeInput.value = '10:00';
+    if (endTimeInput) endTimeInput.value = '11:00';
+
+    if (formHeading) formHeading.textContent = 'Новая бронь';
+    if (submitBtn) submitBtn.textContent = 'Забронировать';
+    if (cancelEditBtn) cancelEditBtn.hidden = true;
+}
+
 export function showErrorToast(message: string): void {
     if (!toastEl) return;
     toastEl.textContent = message;
@@ -107,6 +184,7 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
         roomId: String(fd.get('roomId') ?? ''),
         title: String(fd.get('title') ?? '').trim(),
         userName: String(fd.get('userName') ?? '').trim(),
+        comment: String(fd.get('comment') ?? '').trim(),
         startDate: String(fd.get('startDate') ?? ''),
         endDate: String(fd.get('endDate') ?? ''),
         startTime: String(fd.get('startTime') ?? '').trim(),
@@ -114,7 +192,7 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
     };
 }
 
-export function renderScreen(state: AppState, selectedRoomId: string): void {
+export function renderScreen(state: AppState, selectedRoomId: string, editingId: string | null): void {
     if (viewLoading) viewLoading.hidden = state.status !== 'loading';
     if (viewError) viewError.hidden = state.status !== 'error';
     if (viewReady) viewReady.hidden = state.status !== 'ready';
@@ -135,13 +213,15 @@ export function renderScreen(state: AppState, selectedRoomId: string): void {
     if (countEl) countEl.textContent = String(visible.length);
     if (emptyEl) emptyEl.hidden = visible.length > 0;
     if (listEl) {
-        listEl.replaceChildren(...visible.map((b) => createBookingItem(b, roomById.get(b.roomId))));
+        listEl.replaceChildren(
+        ...visible.map((b) => createBookingItem(b, roomById.get(b.roomId), b.id === editingId))
+        );
     }
 }
 
-function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
+function createBookingItem(booking: Booking, roomName?: string, isEditing = false): HTMLLIElement {
     const li = document.createElement('li');
-    li.className = 'booking-item';
+    li.className = isEditing ? 'booking-item is-editing' : 'booking-item';
 
     const info = document.createElement('div');
     info.className = 'booking-info';
@@ -172,12 +252,28 @@ function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
 
     info.append(top, title, author);
 
+    if (booking.comment) {
+        const commentEl = document.createElement('div');
+        commentEl.className = 'booking-comment';
+        commentEl.textContent = `💬 ${booking.comment}`;
+        info.append(commentEl);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'booking-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-edit';
+
+    editBtn.dataset.editId = booking.id;
+    editBtn.textContent = 'Изменить';
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'btn btn-danger';
     cancelBtn.dataset.deleteId = booking.id;
     cancelBtn.textContent = 'Отменить';
-
-    li.append(info, cancelBtn);
+    actions.append(editBtn, cancelBtn);
+    li.append(info, actions);
     return li;
 }

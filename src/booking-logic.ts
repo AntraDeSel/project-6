@@ -1,6 +1,5 @@
 import { Booking, CreateBookingInput } from './types';
 
-/** Возвращает локальную дату в формате YYYY-MM-DD с учётом смещения в годах */
 export function getLocalDateString(yearsOffset = 0): string {
     const d = new Date();
     d.setFullYear(d.getFullYear() + yearsOffset);
@@ -10,7 +9,6 @@ export function getLocalDateString(yearsOffset = 0): string {
     return `${year}-${month}-${day}`;
 }
 
-/** Переводит дату "YYYY-MM-DD" и время "HH:MM" (00:00–23:59) в локальную временную метку (мс) */
 export function toTimestamp(dateStr: string, timeStr: string): number {
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
     const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeStr.trim());
@@ -27,13 +25,17 @@ export function toTimestamp(dateStr: string, timeStr: string): number {
         return NaN;
     }
     return date.getTime();
-}
+    }
 
 export function isOverlapping(startA: number, endA: number, startB: number, endB: number): boolean {
     return startA < endB && endA > startB;
 }
 
-export function validateBooking(input: CreateBookingInput, existing: Booking[]): void {
+export function validateBooking(
+    input: CreateBookingInput,
+    existing: Booking[],
+    ignoreBookingId?: string
+    ): void {
     if (!input.roomId) throw new Error('Выберите переговорную.');
     if (!input.userName.trim()) throw new Error('Укажите ваше имя.');
     if (!input.title.trim()) throw new Error('Укажите тему встречи.');
@@ -66,7 +68,7 @@ export function validateBooking(input: CreateBookingInput, existing: Booking[]):
     }
 
     const conflict = existing
-        .filter((b) => b.roomId === input.roomId)
+        .filter((b) => b.roomId === input.roomId && b.id !== ignoreBookingId)
         .find((b) =>
         isOverlapping(
             startTs,

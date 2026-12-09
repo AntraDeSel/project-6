@@ -10,6 +10,7 @@ export interface Booking {
     roomId: string;
     userName: string;
     title: string;
+    comment: string;   // необязательный комментарий
     startDate: string; // "YYYY-MM-DD"
     endDate: string;   // "YYYY-MM-DD"
     startTime: string; // "HH:MM"
@@ -17,6 +18,13 @@ export interface Booking {
 }
 
 export type CreateBookingInput = Omit<Booking, 'id'>;
+
+export interface UserSession {
+    name: string;
+    password: string;
+}
+
+export type ThemeMode = 'light' | 'dark';
 
 export type AppState =
     | { status: 'loading' }
@@ -26,5 +34,6 @@ export type AppState =
 export interface BookingSource {
     load(): Promise<Booking[]>;
     create(input: CreateBookingInput): Promise<Booking>;
+    update(id: string, input: CreateBookingInput): Promise<Booking>;
     remove(id: string): Promise<void>;
 }

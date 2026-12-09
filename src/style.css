@@ -1,17 +1,48 @@
 :root {
     --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%);
     --surface: rgba(255, 255, 255, 0.92);
+    --card-bg: linear-gradient(135deg, #ffffff 0%, #faf5ff 100%);
+    --input-bg: #ffffff;
     --text: #1e1b4b;
+    --heading: #312e81;
+    --label: #4c1d95;
     --muted: #6b7280;
     --border: #e9d5ff;
-    --blue: #3b82f6;
+    --input-border: #ddd6fe;
     --violet: #7c3aed;
     --pink: #ec4899;
     --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #7c3aed 55%, #ec4899 100%);
     --brand-gradient-hover: linear-gradient(135deg, #2563eb 0%, #6d28d9 55%, #db2777 100%);
     --danger: #db2777;
     --danger-bg: #fdf2f8;
+    --edit-color: #4338ca;
+    --edit-bg: #eef2ff;
+    --tag-bg: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+    --time-bg: #fdf2f8;
+    --time-color: #be185d;
+    --comment-bg: #f5f3ff;
     --radius: 14px;
+}
+
+:root[data-theme='dark'] {
+    --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #31102f 100%);
+    --surface: rgba(24, 24, 48, 0.88);
+    --card-bg: linear-gradient(135deg, #1e1b4b 0%, #2a1942 100%);
+    --input-bg: #13132b;
+    --text: #f3e8ff;
+    --heading: #e9d5ff;
+    --label: #d8b4fe;
+    --muted: #a5b4fc;
+    --border: #4c1d95;
+    --input-border: #5b21b6;
+    --danger: #f472b6;
+    --danger-bg: rgba(236, 72, 153, 0.14);
+    --edit-color: #93c5fd;
+    --edit-bg: rgba(59, 130, 246, 0.16);
+    --tag-bg: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(124, 58, 237, 0.25));
+    --time-bg: rgba(236, 72, 153, 0.18);
+    --time-color: #f9a8d4;
+    --comment-bg: rgba(124, 58, 237, 0.16);
 }
 
 * {
@@ -25,19 +56,56 @@ body {
     background: var(--bg-gradient);
     color: var(--text);
     line-height: 1.5;
+    transition: background 0.25s ease, color 0.25s ease;
 }
 
 #app {
-    max-width: 1060px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 2rem 1.25rem 4rem;
+    padding: 1.25rem 1.25rem 4rem;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.brand-mini {
+    font-weight: 700;
+    font-size: 1rem;
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.user-pill {
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: var(--tag-bg);
+    color: var(--heading);
+    border: 1px solid var(--border);
 }
 
 .header {
     margin-bottom: 1.5rem;
 }
 
-.header h1 {
+.header h1,
+#view-auth h1 {
     margin: 0 0 0.35rem;
     font-size: 1.85rem;
     background: var(--brand-gradient);
@@ -51,11 +119,15 @@ body {
     font-size: 0.92rem;
 }
 
+.auth-hint {
+    margin-bottom: 1.25rem;
+}
+
 .badge {
     display: inline-block;
-    background: linear-gradient(135deg, #dbeafe, #f3e8ff, #fce7f3);
-    color: #5b21b6;
-    border: 1px solid #d8b4fe;
+    background: var(--tag-bg);
+    color: var(--heading);
+    border: 1px solid var(--border);
     padding: 0.15rem 0.65rem;
     border-radius: 999px;
     font-weight: 600;
@@ -64,12 +136,12 @@ body {
 
 .layout {
     display: grid;
-    grid-template-columns: 380px 1fr;
+    grid-template-columns: 390px 1fr;
     gap: 1.5rem;
     align-items: start;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 860px) {
     .layout {
         grid-template-columns: 1fr;
     }
@@ -81,18 +153,19 @@ body {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 1.35rem;
-    box-shadow: 0 8px 24px -6px rgba(124, 58, 237, 0.12);
+    box-shadow: 0 8px 24px -6px rgba(124, 58, 237, 0.15);
 }
 
 .panel h2 {
     margin: 0 0 1rem;
     font-size: 1.15rem;
-    color: #312e81;
+    color: var(--heading);
 }
 
 .form {
     display: grid;
-    gap: 0.95rem;
+    gap: 0.9rem;
+    text-align: left;
 }
 
 .field {
@@ -104,26 +177,33 @@ body {
 .field label {
     font-size: 0.85rem;
     font-weight: 600;
-    color: #4c1d95;
+    color: var(--label);
 }
 
 input,
-select {
+select,
+textarea {
     width: 100%;
     padding: 0.55rem 0.75rem;
-    border: 1px solid #ddd6fe;
+    border: 1px solid var(--input-border);
     border-radius: 9px;
     font-size: 0.95rem;
+    font-family: inherit;
     color: var(--text);
-    background: #ffffff;
+    background: var(--input-bg);
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
+textarea {
+    resize: vertical;
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
     outline: none;
     border-color: var(--violet);
-    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25);
 }
 
 .row-2 {
@@ -132,12 +212,18 @@ select:focus {
     gap: 0.75rem;
 }
 
+.form-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
 .btn {
     border: none;
     border-radius: 9px;
-    padding: 0.65rem 1rem;
+    padding: 0.6rem 1rem;
     font-weight: 600;
-    font-size: 0.94rem;
+    font-size: 0.9rem;
     cursor: pointer;
     transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
@@ -148,6 +234,7 @@ select:focus {
 }
 
 .btn-primary {
+    flex: 1;
     background: var(--brand-gradient);
     color: #ffffff;
     box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
@@ -155,32 +242,45 @@ select:focus {
 
 .btn-primary:hover:not(:disabled) {
     background: var(--brand-gradient-hover);
-    box-shadow: 0 6px 18px rgba(236, 72, 153, 0.35);
+}
+
+.btn-ghost {
+    background: transparent;
+    color: var(--heading);
+    border: 1px solid var(--border);
+    padding: 0.42rem 0.8rem;
+    font-size: 0.85rem;
+}
+
+.btn-ghost:hover:not(:disabled) {
+    background: var(--tag-bg);
+}
+
+.btn-edit {
+    background: var(--edit-bg);
+    color: var(--edit-color);
+    border: 1px solid var(--input-border);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.84rem;
 }
 
 .btn-danger {
     background: var(--danger-bg);
     color: var(--danger);
-    border: 1px solid #fbcfe8;
-    padding: 0.42rem 0.8rem;
-    font-size: 0.85rem;
-}
-
-.btn-danger:hover:not(:disabled) {
-    background: #fce7f3;
-    border-color: #f472b6;
+    border: 1px solid rgba(244, 114, 182, 0.4);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.84rem;
 }
 
 .toast {
     display: none;
-    background: linear-gradient(135deg, #fdf2f8, #faf5ff);
+    background: var(--danger-bg);
     border: 1px solid #f472b6;
-    color: #9d174d;
+    color: var(--danger);
     padding: 0.85rem 1rem;
     border-radius: 10px;
     margin-bottom: 1.25rem;
     font-weight: 500;
-    box-shadow: 0 4px 12px rgba(236, 72, 153, 0.12);
 }
 
 .toast.visible {
@@ -215,17 +315,16 @@ select:focus {
 .booking-item {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 1rem;
     padding: 0.95rem 1.05rem;
-    border: 1px solid #f3e8ff;
+    border: 1px solid var(--border);
     border-radius: 11px;
-    background: linear-gradient(135deg, #ffffff 0%, #faf5ff 100%);
-    transition: border-color 0.15s ease;
+    background: var(--card-bg);
 }
 
-.booking-item:hover {
-    border-color: #d8b4fe;
+.booking-item.is-editing {
+    order: 2px solid var(--pink);
 }
 
 .booking-top {
@@ -237,8 +336,8 @@ select:focus {
 }
 
 .room-tag {
-    background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
-    color: #4338ca;
+    background: var(--tag-bg);
+    color: var(--heading);
     font-size: 0.78rem;
     font-weight: 600;
     padding: 0.18rem 0.55rem;
@@ -248,8 +347,8 @@ select:focus {
 .time-tag {
     font-size: 0.84rem;
     font-weight: 600;
-    color: #be185d;
-    background: #fdf2f8;
+    color: var(--time-color);
+    background: var(--time-bg);
     padding: 0.15rem 0.5rem;
     border-radius: 6px;
 }
@@ -257,7 +356,6 @@ select:focus {
 .booking-title {
     font-weight: 600;
     font-size: 1rem;
-    color: #1e1b4b;
 }
 
 .booking-author {
@@ -265,30 +363,45 @@ select:focus {
     color: var(--muted);
 }
 
+.booking-comment {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: 7px;
+    background: var(--comment-bg);
+    color: var(--text);
+}
+
+.booking-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
 .empty-state {
     text-align: center;
     padding: 2.5rem 1rem;
-    color: #7e22ce;
-    border: 1px dashed #d8b4fe;
+    color: var(--muted);
+    border: 1px dashed var(--border);
     border-radius: 10px;
-    background: rgba(250, 245, 255, 0.5);
 }
 
 .center-box {
-    max-width: 420px;
-    margin: 5rem auto;
+    max-width: 430px;
+    margin: 4rem auto;
     text-align: center;
     background: var(--surface);
     padding: 2rem;
     border-radius: var(--radius);
     border: 1px solid var(--border);
-    box-shadow: 0 8px 24px -6px rgba(124, 58, 237, 0.12);
+    box-shadow: 0 8px 24px -6px rgba(124, 58, 237, 0.15);
 }
 
 .spinner {
     width: 34px;
     height: 34px;
-    border: 3px solid #f3e8ff;
+    border: 3px solid var(--border);
     border-top-color: var(--violet);
     border-right-color: var(--pink);
     border-radius: 50%;
