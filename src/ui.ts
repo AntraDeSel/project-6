@@ -1,3 +1,4 @@
+import { getLocalDateString } from './booking-logic';
 import { AppState, Booking, CreateBookingInput, Room } from './types';
 
 const viewLoading = document.getElementById('view-loading')!;
@@ -12,42 +13,66 @@ const roomSelect = document.getElementById('roomId') as HTMLSelectElement;
 const filterSelect = document.getElementById('room-filter') as HTMLSelectElement;
 const startDateInput = document.getElementById('startDate') as HTMLInputElement;
 const endDateInput = document.getElementById('endDate') as HTMLInputElement;
-const startTimeSelect = document.getElementById('startTime') as HTMLSelectElement;
-const endTimeSelect = document.getElementById('endTime') as HTMLSelectElement;
+const startTimeInput = document.getElementById('startTime') as HTMLInputElement;
+const endTimeInput = document.getElementById('endTime') as HTMLInputElement;
+const timeDatalist = document.getElementById('time-options') as HTMLDataListElement;
 
 const countEl = document.getElementById('bookings-count')!;
 const emptyEl = document.getElementById('empty-state')!;
 const listEl = document.getElementById('booking-list')!;
 
-/** Генерирует конечный список слотов с 08:00 до 21:00 с шагом 30 минут (без бесконечной прокрутки) */
-function populateTimeSlots(select: HTMLSelectElement, defaultValue: string): void {
-    select.replaceChildren();
-    for (let totalMinutes = 8 * 60; totalMinutes <= 21 * 60; totalMinutes += 30) {
+/** Заполняет подсказки времени с 00:00 до 23:30 (шаг 30 мин) + 23:59 */
+function populateTimeDatalist(): void {
+    timeDatalist.replaceChildren();
+    for (let totalMinutes = 0; totalMinutes < 24 * 60; totalMinutes += 30) {
         const hour = Math.floor(totalMinutes / 60);
         const min = totalMinutes % 60;
         const label = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-        select.add(new Option(label, label, false, label === defaultValue));
+        timeDatalist.append(new Option(label, label));
     }
+    timeDatalist.append(new Option('23:59', '23:59'));
 }
 
-
+/** Приводит ручной ввод вроде "9:5" или "0930" к аккуратному "09:05" / "09:30" при потере фокуса */
+function attachTimeMask(input: HTMLInputElement): void {
+    input.addEventListener('blur', () => {
+        const raw = input.value.trim();
+        const digitsOnly = /^(\d{1,2})(\d{2})$/.exec(raw);
+        if (digitsOnly) {
+        input.value = `${digitsOnly[1].padStart(2, '0')}:${digitsOnly[2]}`;
+        return;
+        }
+        const colonFormat = /^(\d{1,2}):(\d{1,2})$/.exec(raw);
+        if (colonFormat) {
+        input.value = `${colonFormat[1].padStart(2, '0')}:${colonFormat[2].padStart(2, '0')}`;
+        }
+    });
+}
 
 export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
     sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString(0);
+    const maxDate = getLocalDateString(5);
+
+    startDateInput.min = today;
+    startDateInput.max = maxDate;
     startDateInput.value = today;
+
+    endDateInput.min = today;
+    endDateInput.max = maxDate;
     endDateInput.value = today;
 
-    // Если дата начала сдвинулась вперёд дальше даты окончания — подтягиваем дату окончания
     startDateInput.addEventListener('change', () => {
+        endDateInput.min = startDateInput.value || today;
         if (endDateInput.value < startDateInput.value) {
         endDateInput.value = startDateInput.value;
         }
     });
 
-    populateTimeSlots(startTimeSelect, '10:00');
-    populateTimeSlots(endTimeSelect, '11:00');
+    populateTimeDatalist();
+    attachTimeMask(startTimeInput);
+    attachTimeMask(endTimeInput);
 
     roomSelect.replaceChildren();
     filterSelect.length = 1;
@@ -61,7 +86,7 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
 export function showErrorToast(message: string): void {
     toastEl.textContent = message;
     toastEl.classList.toggle('visible', Boolean(message));
-    }
+}
 
 export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
     const fd = new FormData(form);
@@ -71,8 +96,8 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
         userName: String(fd.get('userName') ?? '').trim(),
         startDate: String(fd.get('startDate') ?? ''),
         endDate: String(fd.get('endDate') ?? ''),
-        startTime: String(fd.get('startTime') ?? ''),
-        endTime: String(fd.get('endTime') ?? ''),
+        startTime: String(fd.get('startTime') ?? '').trim(),
+        endTime: String(fd.get('endTime') ?? '').trim(),
     };
 }
 
@@ -97,9 +122,9 @@ export function renderScreen(state: AppState, selectedRoomId: string): void {
     countEl.textContent = String(visible.length);
     emptyEl.hidden = visible.length > 0;
     listEl.replaceChildren(...visible.map((b) => createBookingItem(b, roomById.get(b.roomId))));
-}
+    }
 
-function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
+    function createBookingItem(booking: Booking, roomName?: string): HTMLLIElement {
     const li = document.createElement('li');
     li.className = 'booking-item';
 
