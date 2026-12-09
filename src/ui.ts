@@ -1,4 +1,4 @@
-import { getLocalDateString } from './booking-logic';
+import { getLocalDateString, isRoomAvailable } from './booking-logic';
 import { AppState, Booking, CreateBookingInput, Room, ThemeMode, UserSession } from './types';
 
 const viewAuth = document.getElementById('view-auth');
@@ -6,6 +6,8 @@ const viewLoading = document.getElementById('view-loading');
 const viewError = document.getElementById('view-error');
 const viewReady = document.getElementById('view-ready');
 
+const calendarToggleBtn = document.getElementById('calendar-toggle-btn');
+const calendarSection = document.getElementById('calendar-section');
 const userBadge = document.getElementById('user-badge');
 const logoutBtn = document.getElementById('logout-btn');
 const themeToggleBtn = document.getElementById('theme-toggle');
@@ -34,7 +36,6 @@ const countEl = document.getElementById('bookings-count');
 const emptyEl = document.getElementById('empty-state');
 const listEl = document.getElementById('booking-list');
 
-/** Заполняет подсказки времени с 00:00 до 23:30 (шаг 30 мин) + 23:59 */
 function populateTimeDatalist(): void {
     if (!timeDatalist) return;
     timeDatalist.replaceChildren();
@@ -47,7 +48,6 @@ function populateTimeDatalist(): void {
     timeDatalist.append(new Option('23:59', '23:59'));
 }
 
-/** Приводит ручной ввод вроде "9:5" или "0930" к аккуратному "09:05" / "09:30" при потере фокуса */
 function attachTimeMask(input: HTMLInputElement | null): void {
     if (!input) return;
     input.addEventListener('blur', () => {
@@ -111,11 +111,30 @@ export function initStaticControls(rooms: Room[], isRemoteApi: boolean): void {
 export function updateThemeButton(mode: ThemeMode): void {
     if (!themeToggleBtn) return;
     themeToggleBtn.textContent = mode === 'dark' ? '☀️ Светлая тема' : '🌙 Тёмная тема';
-    }
+}
 
-    export function renderAuth(user: UserSession | null, authError = ''): void {
+export function setCalendarVisible(isOpen: boolean): void {
+    if (calendarSection) calendarSection.hidden = !isOpen;
+    if (calendarToggleBtn) {
+        calendarToggleBtn.textContent = isOpen ? '✕ Скрыть календарь' : '📅 Календарь занятости';
+    }
+}
+
+export function setFormDates(dateStr: string): void {
+    const today = getLocalDateString(0);
+    const safeDate = dateStr < today ? today : dateStr;
+    if (startDateInput) startDateInput.value = safeDate;
+    if (endDateInput) {
+        endDateInput.min = safeDate;
+        endDateInput.value = safeDate;
+    }
+    titleInput?.focus();
+}
+
+export function renderAuth(user: UserSession | null, authError = ''): void {
     const isLoggedIn = user !== null;
     if (viewAuth) viewAuth.hidden = isLoggedIn;
+    if (calendarToggleBtn) calendarToggleBtn.hidden = !isLoggedIn;
     if (userBadge) {
         userBadge.hidden = !isLoggedIn;
         userBadge.textContent = user ? `👤 ${user.name}` : '';
@@ -221,7 +240,9 @@ export function renderScreen(state: AppState, selectedRoomId: string, editingId:
 
 function createBookingItem(booking: Booking, roomName?: string, isEditing = false): HTMLLIElement {
     const li = document.createElement('li');
-    li.className = isEditing ? 'booking-item is-editing' : 'booking-item';
+    li.className = isEditing
+        ? `booking-item room-border-${booking.roomId} is-editing`
+        : `booking-item room-border-${booking.roomId}`;
 
     const info = document.createElement('div');
     info.className = 'booking-info';
@@ -230,7 +251,7 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     top.className = 'booking-top';
 
     const roomTag = document.createElement('span');
-    roomTag.className = 'room-tag';
+    roomTag.className = `room-tag room-color-${booking.roomId}`;
     roomTag.textContent = roomName ?? booking.roomId;
 
     const timeTag = document.createElement('span');
@@ -265,15 +286,72 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'btn btn-edit';
-
     editBtn.dataset.editId = booking.id;
     editBtn.textContent = 'Изменить';
+
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'btn btn-danger';
     cancelBtn.dataset.deleteId = booking.id;
     cancelBtn.textContent = 'Отменить';
+
     actions.append(editBtn, cancelBtn);
     li.append(info, actions);
     return li;
+}
+
+/** Обновляет список переговорных в форме: блокирует занятые на выбранные даты/время */
+export function updateRoomAvailability(
+    rooms: Room[],
+    bookings: Booking[],
+    ignoreBookingId: string | null
+    ): void {
+    if (!roomSelect || !startDateInput || !endDateInput || !startTimeInput || !endTimeInput) return;
+
+    const startDate = startDateInput.value;
+    const endDate = endDateInput.value;
+    const startTime = startTimeInput.value.trim();
+    const endTime = endTimeInput.value.trim();
+
+    const previousValue = roomSelect.value;
+    let firstAvailableId = '';
+
+    roomSelect.replaceChildren();
+
+    for (const room of rooms) {
+        const free = isRoomAvailable(
+        room.id,
+        startDate,
+        endDate,
+        startTime,
+        endTime,
+        bookings,
+        ignoreBookingId ?? undefined
+        );
+
+        const label = free
+        ? `${room.name} (до ${room.capacity} чел. • ${room.equipment})`
+        : `${room.name} — Занята на выбранное время`;
+
+        const option = new Option(label, room.id);
+        option.disabled = !free;
+        roomSelect.add(option);
+
+        if (free && !firstAvailableId) {
+        firstAvailableId = room.id;
+        }
+    }
+
+    // Если ранее выбранная комната осталась свободной — сохраняем выбор, иначе переключаем на первую свободную
+    const selectedOption = Array.from(roomSelect.options).find((o) => o.value === previousValue);
+    if (selectedOption && !selectedOption.disabled) {
+        roomSelect.value = previousValue;
+    } else if (firstAvailableId) {
+        roomSelect.value = firstAvailableId;
+    }
+
+    // Если заняты вообще все комнаты — блокируем кнопку отправки
+    if (submitBtn) {
+        submitBtn.disabled = firstAvailableId === '';
+    }
 }

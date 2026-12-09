@@ -4,22 +4,25 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Бронирование переговорных</title>
-      <script type="module" crossorigin src="./assets/index-C0luLlzM.js"></script>
-      <link rel="stylesheet" crossorigin href="./assets/index-BeqlWClI.css">
+      <script type="module" crossorigin src="./assets/index-ihM90_Fz.js"></script>
+      <link rel="stylesheet" crossorigin href="./assets/index-DkeBz7pX.css">
     </head>
     <body>
         <main id="app">
-        <!-- Верхняя панель с темой и профилем -->
+        <!-- Верхняя панель -->
         <div class="topbar">
             <span class="brand-mini">MeetingRooms</span>
             <div class="topbar-actions">
+            <button id="calendar-toggle-btn" class="btn btn-accent" type="button" hidden>
+                📅 Календарь занятости
+            </button>
             <span id="user-badge" class="user-pill" hidden></span>
             <button id="theme-toggle" class="btn btn-ghost" type="button">🌙 Тёмная тема</button>
             <button id="logout-btn" class="btn btn-ghost" type="button" hidden>Выйти</button>
             </div>
         </div>
 
-        <!-- Экран простой регистрации / входа -->
+        <!-- Экран входа -->
         <section id="view-auth" class="center-box" hidden>
             <h1>Вход в систему</h1>
             <p class="subtitle auth-hint">Введите имя и любой пароль, чтобы управлять бронированиями</p>
@@ -67,13 +70,42 @@
         <!-- Основной экран приложения -->
         <section id="view-ready" hidden>
             <header class="header">
-            <h1>Бронирование переговорных</h1>
-            <p class="subtitle">
+            <div>
+                <h1>Бронирование переговорных</h1>
+                <p class="subtitle">
                 Источник данных: <span id="source-badge" class="badge"></span>
-            </p>
+                </p>
+            </div>
+            <div class="room-legend">
+                <span class="room-tag room-color-alpha">● Альфа</span>
+                <span class="room-tag room-color-beta">● Бета</span>
+                <span class="room-tag room-color-gamma">● Гамма</span>
+            </div>
             </header>
 
             <div id="toast-error" class="toast" role="alert"></div>
+
+            <!-- Визуальный календарь занятости -->
+            <section id="calendar-section" class="panel calendar-panel" hidden>
+            <div class="cal-topbar">
+                <div class="cal-nav">
+                <button id="cal-prev-btn" class="btn btn-ghost" type="button" aria-label="Предыдущий месяц">‹</button>
+                <h2 id="cal-month-title">Месяц</h2>
+                <button id="cal-next-btn" class="btn btn-ghost" type="button" aria-label="Следующий месяц">›</button>
+                </div>
+                <button id="cal-book-day-btn" class="btn btn-primary btn-sm" type="button">
+                + Забронировать выбранный день
+                </button>
+            </div>
+
+            <div class="cal-layout">
+                <div id="cal-grid" class="cal-grid"></div>
+                <div class="cal-sidebar">
+                <h3 id="cal-day-title">Занятость</h3>
+                <div id="cal-day-details" class="cal-day-details"></div>
+                </div>
+            </div>
+            </section>
 
             <div class="layout">
             <section class="panel">

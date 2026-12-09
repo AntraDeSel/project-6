@@ -31,6 +31,36 @@ export function isOverlapping(startA: number, endA: number, startB: number, endB
     return startA < endB && endA > startB;
 }
 
+/** Проверяет, свободна ли конкретная переговорная на указанный период дат и времени */
+export function isRoomAvailable(
+    roomId: string,
+    startDate: string,
+    endDate: string,
+    startTime: string,
+    endTime: string,
+    existing: Booking[],
+    ignoreBookingId?: string
+    ): boolean {
+    const startTs = toTimestamp(startDate, startTime);
+    const endTs = toTimestamp(endDate, endTime);
+
+    // Если дата или время ещё не дописаны полностью, не блокируем выбор
+    if (Number.isNaN(startTs) || Number.isNaN(endTs) || startTs >= endTs) {
+        return true;
+    }
+
+    return !existing
+        .filter((b) => b.roomId === roomId && b.id !== ignoreBookingId)
+        .some((b) =>
+        isOverlapping(
+            startTs,
+            endTs,
+            toTimestamp(b.startDate, b.startTime),
+            toTimestamp(b.endDate, b.endTime)
+        )
+        );
+}
+
 export function validateBooking(
     input: CreateBookingInput,
     existing: Booking[],

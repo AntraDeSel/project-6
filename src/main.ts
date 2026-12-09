@@ -1,6 +1,7 @@
 import './style.css';
 import { API_BASE_URL, createBookingApi, ROOMS } from './api';
-import { sortBookings, validateBooking } from './booking-logic';
+import { getLocalDateString, sortBookings, validateBooking } from './booking-logic';
+import { renderCalendarPanel } from './calendar-ui';
 import { initApp } from './loading';
 import { applyTheme, getSavedTheme, getSavedUser, loginUser, logoutUser } from './session';
 import { createTemporaryMessage } from './temporary-message';
@@ -12,9 +13,12 @@ import {
     renderAuth,
     renderScreen,
     resetFormMode,
+    setCalendarVisible,
+    setFormDates,
     showErrorToast,
+    updateRoomAvailability,
     updateThemeButton,
-} from './ui';
+    } from './ui';
 
 const api = createBookingApi();
 const errorNotice = createTemporaryMessage(3500, showErrorToast);
@@ -25,11 +29,42 @@ let state: AppState = { status: 'loading' };
 let selectedFilter = 'all';
 let editingBookingId: string | null = null;
 
+// Состояние календаря занятости
+const now = new Date();
+let isCalendarOpen = false;
+let calYear = now.getFullYear();
+let calMonth = now.getMonth();
+let calSelectedDate = getLocalDateString(0);
+
+// Вспомогательная функция обновления доступности комнат в выпадающем списке
+function syncRoomsDropdown(): void {
+    if (state.status === 'ready') {
+        updateRoomAvailability(state.rooms, state.bookings, editingBookingId);
+    }
+}
+
+function refreshCalendar(): void {
+    if (state.status !== 'ready') return;
+    renderCalendarPanel({
+        year: calYear,
+        month: calMonth,
+        selectedDate: calSelectedDate,
+        rooms: state.rooms,
+        bookings: state.bookings,
+        onSelectDate(dateStr) {
+        calSelectedDate = dateStr;
+        refreshCalendar();
+        },
+    });
+}
+
 function publish(next: AppState): void {
     state =
         next.status === 'ready' ? { ...next, bookings: sortBookings(next.bookings) } : next;
     if (currentUser) {
         renderScreen(state, selectedFilter, editingBookingId);
+        refreshCalendar();
+        syncRoomsDropdown();
     }
 }
 
@@ -43,12 +78,51 @@ applyTheme(currentTheme);
 updateThemeButton(currentTheme);
 initStaticControls(ROOMS, Boolean(API_BASE_URL));
 
+// Отслеживаем изменение дат и времени для блокировки занятых переговорных
+for (const fieldId of ['startDate', 'endDate', 'startTime', 'endTime']) {
+    const el = document.getElementById(fieldId);
+    el?.addEventListener('change', syncRoomsDropdown);
+    el?.addEventListener('input', syncRoomsDropdown);
+}
+
 document.getElementById('theme-toggle')?.addEventListener('click', () => {
     currentTheme = currentTheme === 'light' ? 'dark' : 'light';
     applyTheme(currentTheme);
     updateThemeButton(currentTheme);
 });
 
+// Переключение календаря занятости
+document.getElementById('calendar-toggle-btn')?.addEventListener('click', () => {
+    isCalendarOpen = !isCalendarOpen;
+    setCalendarVisible(isCalendarOpen);
+    if (isCalendarOpen) refreshCalendar();
+});
+
+document.getElementById('cal-prev-btn')?.addEventListener('click', () => {
+    calMonth -= 1;
+    if (calMonth < 0) {
+        calMonth = 11;
+        calYear -= 1;
+    }
+    refreshCalendar();
+});
+
+document.getElementById('cal-next-btn')?.addEventListener('click', () => {
+    calMonth += 1;
+    if (calMonth > 11) {
+        calMonth = 0;
+        calYear += 1;
+    }
+    refreshCalendar();
+});
+
+document.getElementById('cal-book-day-btn')?.addEventListener('click', () => {
+    setFormDates(calSelectedDate);
+    syncRoomsDropdown();
+    document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+// Авторизация
 const authForm = document.getElementById('auth-form') as HTMLFormElement;
 authForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -70,6 +144,8 @@ document.getElementById('logout-btn')?.addEventListener('click', () => {
     logoutUser();
     currentUser = null;
     editingBookingId = null;
+    isCalendarOpen = false;
+    setCalendarVisible(false);
     renderAuth(null);
 });
 
@@ -84,6 +160,7 @@ filterSelect.addEventListener('change', () => {
 document.getElementById('cancel-edit-btn')?.addEventListener('click', () => {
     editingBookingId = null;
     resetFormMode(currentUser?.name ?? '');
+    syncRoomsDropdown();
     renderScreen(state, selectedFilter, editingBookingId);
 });
 
@@ -110,11 +187,13 @@ form.addEventListener('submit', async (e) => {
         }
 
         resetFormMode(currentUser?.name ?? '');
+        syncRoomsDropdown();
         errorNotice.clear();
     } catch (err) {
         errorNotice.show(err);
     } finally {
         submitBtn.disabled = false;
+        syncRoomsDropdown();
     }
 });
 
@@ -128,6 +207,7 @@ document.getElementById('booking-list')?.addEventListener('click', async (e) => 
         if (!booking) return;
         editingBookingId = booking.id;
         fillFormForEdit(booking);
+        syncRoomsDropdown();
         renderScreen(state, selectedFilter, editingBookingId);
         form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
