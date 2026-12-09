@@ -1,145 +1,78 @@
-import { addBooking, removeBooking } from './booking-logic';
-import { createLocalStorageRepository } from './storage';
+import './style.css';
+import { API_BASE_URL, createBookingApi, ROOMS } from './api';
+import { sortBookings, validateBooking } from './booking-logic';
+import { initApp } from './loading';
 import { createTemporaryMessage } from './temporary-message';
-import { AppState, Booking, Room } from './types';
+import { AppState, Booking } from './types';
+import { initStaticControls, readBookingForm, renderScreen, showErrorToast } from './ui';
 
-const appEl = document.getElementById('app')!;
-const repository = createLocalStorageRepository(300);
+const api = createBookingApi();
+const errorNotice = createTemporaryMessage(3500, showErrorToast);
 
-let currentRooms: Room[] = [];
-let currentBookings: Booking[] = [];
-let errorText = '';
+let state: AppState = { status: 'loading' };
+let selectedFilter = 'all';
 
-const errorBanner = createTemporaryMessage(3500, (msg) => {
-    errorText = msg;
-    const bannerEl = document.getElementById('error-banner');
-    if (bannerEl) {
-        bannerEl.textContent = errorText;
-        bannerEl.hidden = !errorText;
+function publish(next: AppState): void {
+    state = next.status === 'ready'
+        ? { ...next, bookings: sortBookings(next.bookings) }
+        : next;
+    renderScreen(state, selectedFilter);
+}
+
+function updateBookings(bookings: Booking[]): void {
+    publish({ status: 'ready', rooms: ROOMS, bookings });
+}
+
+const reload = () => initApp(api, publish);
+
+// Инициализация контролов и обработчиков один раз при старте
+initStaticControls(ROOMS, Boolean(API_BASE_URL));
+
+document.getElementById('reload-btn')?.addEventListener('click', reload);
+
+const filterSelect = document.getElementById('room-filter') as HTMLSelectElement;
+filterSelect.addEventListener('change', () => {
+    selectedFilter = filterSelect.value;
+    renderScreen(state, selectedFilter);
+});
+
+const form = document.getElementById('booking-form') as HTMLFormElement;
+const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.status !== 'ready') return;
+
+    try {
+        const input = readBookingForm(form);
+        validateBooking(input, state.bookings);
+
+        submitBtn.disabled = true;
+        const created = await api.create(input);
+        updateBookings([...state.bookings, created]);
+        errorNotice.clear();
+    } catch (err) {
+        errorNotice.show(err);
+    } finally {
+        submitBtn.disabled = false;
     }
 });
 
-function render(state: AppState) {
-    if (state.status === 'loading') {
-        appEl.innerHTML = `<p class="status">Загрузка расписания переговорных...</p>`;
-        return;
-    }
+// Делегирование клика по кнопке "Отменить" в списке
+document.getElementById('booking-list')?.addEventListener('click', async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-delete-id]');
+    if (!btn || state.status !== 'ready') return;
 
-    if (state.status === 'error') {
-        appEl.innerHTML = `
-            <div class="error-box">
-            <p>${state.message}</p>
-            <button id="retry-btn">Повторить загрузку</button>
-        </div>
-    `;
-    document.getElementById('retry-btn')?.addEventListener('click', loadData);
-    return;
-    }
+    const id = btn.dataset.deleteId!;
+    btn.disabled = true;
 
-    const roomMap = new Map(state.rooms.map((r) => [r.id, r.name]));
-
-    appEl.innerHTML = `
-        <h1>Бронирование переговорных</h1>
-        <div id="error-banner" class="alert" ${errorText ? '' : 'hidden'}>${errorText}</div>
-
-    <form id="booking-form" class="card">
-        <label>
-            Переговорная:
-            <select name="roomId" required>
-                ${state.rooms.map((r) => `<option value="${r.id}">${r.name}</option>`).join('')}
-            </select>
-        </label>
-        <label>
-            Сотрудник:
-            <input type="text" name="userName" placeholder="Иван Иванов" required />
-        /label>
-        <label>
-            Начало:
-            <input type="time" name="startTime" value="10:00" required />
-        </label>
-        <label>
-            Окончание:
-            <input type="time" name="endTime" value="11:00" required />
-        </label>
-        <button type="submit">Забронировать</button>
-    </form>
-
-    <h2>Активные бронирования (${state.bookings.length})</h2>
-    ${
-        state.bookings.length === 0
-            ? '<p>Бронирований пока нет.</p>'
-            : `<ul class="booking-list">
-            ${state.bookings
-                .map(
-                    (b) => `
-                <li>
-                    <span>
-                        <strong>${b.startTime}–${b.endTime}</strong> |
-                        ${roomMap.get(b.roomId) ?? b.roomId} — ${b.userName}
-                    </span>
-                    <button data-cancel-id="${b.id}">Отменить</button>
-                </li>`
-                )
-                .join('')}
-            </ul>`
-        }
-    `;
-
-    attachHandlers();
-}
-
-function attachHandlers() {
-    const form = document.getElementById('booking-form') as HTMLFormElement | null;
-    form?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const fd = new FormData(form);
-
-        try {
-            const updated = addBooking(
-            {
-                roomId: String(fd.get('roomId') ?? ''),
-                userName: String(fd.get('userName') ?? ''),
-                startTime: String(fd.get('startTime') ?? ''),
-                endTime: String(fd.get('endTime') ?? ''),
-            },
-            currentBookings
-        );
-
-        await repository.saveBookings(updated);
-        currentBookings = updated;
-        errorBanner.clear();
-        render({ status: 'ready', rooms: currentRooms, bookings: currentBookings });
-        } catch (err) {
-            errorBanner.show(err);
-        }
-    });
-
-    document.querySelectorAll<HTMLButtonElement>('[data-cancel-id]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            const id = btn.dataset.cancelId!;
-            try {
-                const updated = removeBooking(id, currentBookings);
-                await repository.saveBookings(updated);
-                currentBookings = updated;
-                render({ status: 'ready', rooms: currentRooms, bookings: currentBookings });
-            } catch (err) {
-                errorBanner.show(err);
-            }
-        });
-    });
-}
-
-async function loadData() {
-    render({ status: 'loading' });
     try {
-        const data = await repository.loadAll();
-        currentRooms = data.rooms;
-        currentBookings = data.bookings;
-        render({ status: 'ready', rooms: currentRooms, bookings: currentBookings });
+        await api.remove(id);
+        updateBookings(state.bookings.filter((b) => b.id !== id));
     } catch (err) {
-        const message = err instanceof Error ? err.message : 'Сбой загрузки данных';
-        render({ status: 'error', message });
+        btn.disabled = false;
+        errorNotice.show(err);
     }
-}
+});
 
-loadData();
+void reload();
