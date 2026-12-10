@@ -1,4 +1,4 @@
-import { formatRepeatBadge, getLocalDateString, isRoomAvailable } from './booking-logic';
+import { canManageBooking, formatRepeatBadge, getLocalDateString, isAdminUser, isRoomAvailable } from './booking-logic';
 import { AppState, Booking, CreateBookingInput, RepeatMode, Room, ThemeMode, UserSession } from './types';
 
 const viewAuth = document.getElementById('view-auth');
@@ -39,7 +39,6 @@ const countEl = document.getElementById('bookings-count');
 const emptyEl = document.getElementById('empty-state');
 const listEl = document.getElementById('booking-list');
 
-/** Генерирует список всех вариантов времени от 00:00 до 23:59 */
 function getAllTimeSlots(): string[] {
     const slots: string[] = [];
     for (let totalMinutes = 0; totalMinutes < 24 * 60; totalMinutes += 30) {
@@ -51,7 +50,6 @@ function getAllTimeSlots(): string[] {
     return slots;
 }
 
-/** Создаёт выпадающее меню времени, открывающееся по клику на стрелочку ▾ */
 function initCustomTimeDropdown(inputId: 'startTime' | 'endTime', onSelectCallback: () => void): void {
     const input = document.getElementById(inputId) as HTMLInputElement | null;
     const menu = document.getElementById(`menu-${inputId}`);
@@ -61,26 +59,24 @@ function initCustomTimeDropdown(inputId: 'startTime' | 'endTime', onSelectCallba
     const slots = getAllTimeSlots();
     menu.replaceChildren(
         ...slots.map((slot) => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'time-option';
-        item.textContent = slot;
-        item.addEventListener('click', () => {
-            input.value = slot;
-            menu.hidden = true;
-            onSelectCallback();
-        });
-        return item;
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'time-option';
+            item.textContent = slot;
+            item.addEventListener('click', () => {
+                input.value = slot;
+                menu.hidden = true;
+                onSelectCallback();
+            });
+            return item;
         })
     );
 
     const openMenu = () => {
-        // Закрываем другие открытые меню времени
         document.querySelectorAll<HTMLElement>('.time-menu').forEach((m) => {
-        if (m !== menu) m.hidden = true;
+            if (m !== menu) m.hidden = true;
         });
         menu.hidden = false;
-        // Прокручиваем меню к текущему выбранному времени
         const currentOpt = Array.from(menu.children).find((el) => el.textContent === input.value.trim());
         currentOpt?.scrollIntoView({ block: 'nearest' });
     };
@@ -88,25 +84,24 @@ function initCustomTimeDropdown(inputId: 'startTime' | 'endTime', onSelectCallba
     toggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (menu.hidden) {
-        openMenu();
+            openMenu();
         } else {
-        menu.hidden = true;
+            menu.hidden = true;
         }
     });
 
-  // Автоформатирование при ручном вводе ("9:5" -> "09:05", "1430" -> "14:30")
     input.addEventListener('blur', () => {
         const raw = input.value.trim();
         const digitsOnly = /^(\d{1,2})(\d{2})$/.exec(raw);
         if (digitsOnly) {
-        input.value = `${digitsOnly[1].padStart(2, '0')}:${digitsOnly[2]}`;
-        onSelectCallback();
-        return;
+            input.value = `${digitsOnly[1].padStart(2, '0')}:${digitsOnly[2]}`;
+            onSelectCallback();
+            return;
         }
         const colonFormat = /^(\d{1,2}):(\d{1,2})$/.exec(raw);
         if (colonFormat) {
-        input.value = `${colonFormat[1].padStart(2, '0')}:${colonFormat[2].padStart(2, '0')}`;
-        onSelectCallback();
+            input.value = `${colonFormat[1].padStart(2, '0')}:${colonFormat[2].padStart(2, '0')}`;
+            onSelectCallback();
         }
     });
 }
@@ -134,7 +129,7 @@ export function initStaticControls(
     rooms: Room[],
     isRemoteApi: boolean,
     onScheduleInputChange: () => void
-    ): void {
+): void {
     if (sourceBadge) {
         sourceBadge.textContent = isRemoteApi ? 'REST API (MockAPI)' : 'LocalStorage БД';
     }
@@ -152,17 +147,17 @@ export function initStaticControls(
         endDateInput.value = today;
 
         startDateInput.addEventListener('change', () => {
-        endDateInput.min = startDateInput.value || today;
-        if (endDateInput.value < startDateInput.value) {
-            endDateInput.value = startDateInput.value;
-        }
-        updateRepeatVisibility();
-        onScheduleInputChange();
+            endDateInput.min = startDateInput.value || today;
+            if (endDateInput.value < startDateInput.value) {
+                endDateInput.value = startDateInput.value;
+            }
+            updateRepeatVisibility();
+            onScheduleInputChange();
         });
 
         endDateInput.addEventListener('change', () => {
-        updateRepeatVisibility();
-        onScheduleInputChange();
+            updateRepeatVisibility();
+            onScheduleInputChange();
         });
     }
 
@@ -178,27 +173,26 @@ export function initStaticControls(
     initCustomTimeDropdown('startTime', onScheduleInputChange);
     initCustomTimeDropdown('endTime', onScheduleInputChange);
 
-    // Закрытие выпадающего списка времени при клике вне его
     document.addEventListener('click', (e) => {
         const target = e.target as HTMLElement;
         if (!target.closest('.time-combo')) {
-        document.querySelectorAll<HTMLElement>('.time-menu').forEach((m) => {
-            m.hidden = true;
-        });
+            document.querySelectorAll<HTMLElement>('.time-menu').forEach((m) => {
+                m.hidden = true;
+            });
         }
     });
 
     if (roomSelect) {
         roomSelect.replaceChildren();
         for (const room of rooms) {
-        roomSelect.add(new Option(`${room.name} (до ${room.capacity} чел. • ${room.equipment})`, room.id));
+            roomSelect.add(new Option(`${room.name} (до ${room.capacity} чел. • ${room.equipment})`, room.id));
         }
     }
 
     if (filterSelect) {
         filterSelect.length = 1;
         for (const room of rooms) {
-        filterSelect.add(new Option(room.name, room.id));
+            filterSelect.add(new Option(room.name, room.id));
         }
     }
 }
@@ -206,8 +200,9 @@ export function initStaticControls(
 export function updateRoomAvailability(
     rooms: Room[],
     bookings: Booking[],
-    ignoreBookingId: string | null
-    ): void {
+    ignoreBookingId: string | null,
+    isSubmitting = false
+): void {
     if (!roomSelect || !startDateInput || !endDateInput || !startTimeInput || !endTimeInput) return;
 
     const candidate = {
@@ -227,15 +222,15 @@ export function updateRoomAvailability(
     for (const room of rooms) {
         const free = isRoomAvailable(room.id, candidate, bookings, ignoreBookingId ?? undefined);
         const label = free
-        ? `${room.name} (до ${room.capacity} чел. • ${room.equipment})`
-        : `${room.name} — Занята на выбранное расписание`;
+            ? `${room.name} (до ${room.capacity} чел. • ${room.equipment})`
+            : `${room.name} — Занята на выбранное расписание`;
 
         const option = new Option(label, room.id);
         option.disabled = !free;
         roomSelect.add(option);
 
         if (free && !firstAvailableId) {
-        firstAvailableId = room.id;
+            firstAvailableId = room.id;
         }
     }
 
@@ -247,7 +242,7 @@ export function updateRoomAvailability(
     }
 
     if (submitBtn) {
-        submitBtn.disabled = firstAvailableId === '';
+        submitBtn.disabled = isSubmitting || firstAvailableId === '';
     }
 }
 
@@ -281,28 +276,34 @@ export function renderAuth(user: UserSession | null, authError = ''): void {
     if (calendarToggleBtn) calendarToggleBtn.hidden = !isLoggedIn;
     if (userBadge) {
         userBadge.hidden = !isLoggedIn;
-        userBadge.textContent = user ? `👤 ${user.name}` : '';
+        if (user) {
+            userBadge.textContent = isAdminUser(user) ? `👑 ${user.name} (админ)` : `👤 ${user.name}`;
+        } else {
+            userBadge.textContent = '';
+        }
     }
     if (logoutBtn) logoutBtn.hidden = !isLoggedIn;
-
     if (authErrorEl) {
         authErrorEl.textContent = authError;
         authErrorEl.classList.toggle('visible', Boolean(authError));
     }
-
     if (!isLoggedIn) {
         if (viewLoading) viewLoading.hidden = true;
         if (viewError) viewError.hidden = true;
         if (viewReady) viewReady.hidden = true;
-    } else if (userNameInput && !userNameInput.value.trim()) {
+    } else if (userNameInput) {
         userNameInput.value = user.name;
+        userNameInput.readOnly = true;
     }
 }
 
 export function fillFormForEdit(booking: Booking): void {
     if (roomSelect) roomSelect.value = booking.roomId;
     if (titleInput) titleInput.value = booking.title;
-    if (userNameInput) userNameInput.value = booking.userName;
+    if (userNameInput) {
+        userNameInput.value = booking.userName;
+        userNameInput.readOnly = true;
+    }
     if (startDateInput) startDateInput.value = booking.startDate;
     if (endDateInput) {
         endDateInput.min = booking.startDate;
@@ -314,16 +315,18 @@ export function fillFormForEdit(booking: Booking): void {
     if (startTimeInput) startTimeInput.value = booking.startTime;
     if (endTimeInput) endTimeInput.value = booking.endTime;
     if (commentInput) commentInput.value = booking.comment;
-
     if (formHeading) formHeading.textContent = 'Редактирование брони';
     if (submitBtn) submitBtn.textContent = 'Сохранить изменения';
     if (cancelEditBtn) cancelEditBtn.hidden = false;
 }
 
-export function resetFormMode(defaultUserName = ''): void {
+export function resetFormMode(currentUser: UserSession | null): void {
     const today = getLocalDateString(0);
     if (titleInput) titleInput.value = '';
-    if (userNameInput) userNameInput.value = defaultUserName;
+    if (userNameInput) {
+        userNameInput.value = currentUser?.name ?? '';
+        userNameInput.readOnly = true;
+    }
     if (commentInput) commentInput.value = '';
     if (startDateInput) startDateInput.value = today;
     if (endDateInput) {
@@ -335,7 +338,6 @@ export function resetFormMode(defaultUserName = ''): void {
     updateRepeatVisibility();
     if (startTimeInput) startTimeInput.value = '10:00';
     if (endTimeInput) endTimeInput.value = '11:00';
-
     if (formHeading) formHeading.textContent = 'Новая бронь';
     if (submitBtn) submitBtn.textContent = 'Забронировать';
     if (cancelEditBtn) cancelEditBtn.hidden = true;
@@ -347,7 +349,7 @@ export function showErrorToast(message: string): void {
     toastEl.classList.toggle('visible', Boolean(message));
 }
 
-export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
+export function readBookingForm(form: HTMLFormElement, currentUser: UserSession): CreateBookingInput {
     const fd = new FormData(form);
     const startDate = String(fd.get('startDate') ?? '');
     const endDate = String(fd.get('endDate') ?? '');
@@ -355,8 +357,9 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
         startDate === endDate ? 'continuous' : ((fd.get('repeatMode') as RepeatMode) || 'continuous');
     return {
         roomId: String(fd.get('roomId') ?? ''),
+        userId: currentUser.userId,
+        userName: currentUser.name,
         title: String(fd.get('title') ?? '').trim(),
-        userName: String(fd.get('userName') ?? '').trim(),
         comment: String(fd.get('comment') ?? '').trim(),
         startDate,
         endDate,
@@ -367,34 +370,42 @@ export function readBookingForm(form: HTMLFormElement): CreateBookingInput {
     };
 }
 
-export function renderScreen(state: AppState, selectedRoomId: string, editingId: string | null): void {
+export function renderScreen(
+    state: AppState,
+    selectedRoomId: string,
+    editingId: string | null,
+    currentUser: UserSession | null
+): void {
     if (viewLoading) viewLoading.hidden = state.status !== 'loading';
     if (viewError) viewError.hidden = state.status !== 'error';
     if (viewReady) viewReady.hidden = state.status !== 'ready';
-
     if (state.status === 'error') {
         if (loadErrorText) loadErrorText.textContent = state.message;
         return;
     }
-
     if (state.status !== 'ready') return;
-
     const roomById = new Map(state.rooms.map((r) => [r.id, r.name]));
     const visible =
         selectedRoomId === 'all'
-        ? state.bookings
-        : state.bookings.filter((b) => b.roomId === selectedRoomId);
-
+            ? state.bookings
+            : state.bookings.filter((b) => b.roomId === selectedRoomId);
     if (countEl) countEl.textContent = String(visible.length);
     if (emptyEl) emptyEl.hidden = visible.length > 0;
     if (listEl) {
         listEl.replaceChildren(
-        ...visible.map((b) => createBookingItem(b, roomById.get(b.roomId), b.id === editingId))
+            ...visible.map((b) =>
+                createBookingItem(b, roomById.get(b.roomId), b.id === editingId, canManageBooking(b, currentUser))
+            )
         );
     }
 }
 
-function createBookingItem(booking: Booking, roomName?: string, isEditing = false): HTMLLIElement {
+function createBookingItem(
+    booking: Booking,
+    roomName?: string,
+    isEditing = false,
+    canManage = false
+): HTMLLIElement {
     const li = document.createElement('li');
     li.className = isEditing
         ? `booking-item room-border-${booking.roomId} is-editing`
@@ -414,8 +425,8 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     timeTag.className = 'time-tag';
     timeTag.textContent =
         booking.startDate === booking.endDate
-        ? `${booking.startDate} · ${booking.startTime}–${booking.endTime}`
-        : `${booking.startDate} → ${booking.endDate} · ${booking.startTime}–${booking.endTime}`;
+            ? `${booking.startDate} · ${booking.startTime}–${booking.endTime}`
+            : `${booking.startDate} → ${booking.endDate} · ${booking.startTime}–${booking.endTime}`;
 
     top.append(roomTag, timeTag);
 
@@ -438,28 +449,33 @@ function createBookingItem(booking: Booking, roomName?: string, isEditing = fals
     info.append(top, title, author);
 
     if (booking.comment) {
-        const commentEl = document.createElement('div');
-        commentEl.className = 'booking-comment';
-        commentEl.textContent = `💬 ${booking.comment}`;
-        info.append(commentEl);
+        const comment = document.createElement('div');
+        comment.className = 'booking-comment';
+        comment.textContent = `Комментарий: ${booking.comment}`;
+        info.append(comment);
     }
 
-    const actions = document.createElement('div');
-    actions.className = 'booking-actions';
+    li.append(info);
 
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn btn-edit';
-    editBtn.dataset.editId = booking.id;
-    editBtn.textContent = 'Изменить';
+    if (canManage) {
+        const actions = document.createElement('div');
+        actions.className = 'booking-actions';
 
-    const cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.className = 'btn btn-danger';
-    cancelBtn.dataset.deleteId = booking.id;
-    cancelBtn.textContent = 'Отменить';
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-edit';
+        editBtn.dataset.editId = booking.id;
+        editBtn.textContent = 'Изменить';
 
-    actions.append(editBtn, cancelBtn);
-    li.append(info, actions);
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger';
+        delBtn.dataset.deleteId = booking.id;
+        delBtn.textContent = 'Отменить';
+
+        actions.append(editBtn, delBtn);
+        li.append(actions);
+    }
+
     return li;
 }

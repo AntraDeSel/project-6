@@ -10,6 +10,7 @@ export type RepeatMode = 'continuous' | 'weekdays' | 'custom';
 export interface Booking {
     id: string;
     roomId: string;
+    userId: string;
     userName: string;
     title: string;
     comment: string;
@@ -24,6 +25,7 @@ export interface Booking {
 export type CreateBookingInput = Omit<Booking, 'id'>;
 
 export interface UserSession {
+    userId: string;
     name: string;
     password: string;
 }
@@ -40,4 +42,4 @@ export interface BookingSource {
     create(input: CreateBookingInput): Promise<Booking>;
     update(id: string, input: CreateBookingInput): Promise<Booking>;
     remove(id: string): Promise<void>;
-    }
+}

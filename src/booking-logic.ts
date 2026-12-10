@@ -1,4 +1,21 @@
-import { Booking, CreateBookingInput, RepeatMode } from './types';
+import { ROOMS } from './api';
+import { buildUserId } from './session';
+import { Booking, CreateBookingInput, RepeatMode, UserSession } from './types';
+
+const ADMIN_USER_NAME = 'тыры-пыры';
+
+export function isAdminUser(user: UserSession | null): boolean {
+    if (!user) return false;
+    return user.name.trim().toLowerCase() === ADMIN_USER_NAME;
+}
+
+export function canManageBooking(booking: Booking, user: UserSession | null): boolean {
+    if (!user) return false;
+    if (isAdminUser(user)) return true;
+
+    const bookingOwnerId = booking.userId?.trim() || buildUserId(booking.userName);
+    return bookingOwnerId === user.userId;
+}
 
 export function getLocalDateString(yearsOffset = 0): string {
     const d = new Date();
@@ -48,7 +65,7 @@ function formatDateToYmd(d: Date): string {
 
 export function expandBookingIntervals(
     b: Pick<Booking, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'repeatMode' | 'weekdays'>
-    ): Array<{ date: string; startTs: number; endTs: number }> {
+): Array<{ date: string; startTs: number; endTs: number }> {
     if (b.repeatMode === 'continuous' || b.startDate === b.endDate) {
         const startTs = toTimestamp(b.startDate, b.startTime);
         const endTs = toTimestamp(b.endDate, b.endTime);
@@ -63,12 +80,12 @@ export function expandBookingIntervals(
 
     while (cur <= end) {
         if (allowedDays.includes(cur.getDay())) {
-        const dateStr = formatDateToYmd(cur);
-        const startTs = toTimestamp(dateStr, b.startTime);
-        const endTs = toTimestamp(dateStr, b.endTime);
-        if (!Number.isNaN(startTs) && !Number.isNaN(endTs) && startTs < endTs) {
-            result.push({ date: dateStr, startTs, endTs });
-        }
+            const dateStr = formatDateToYmd(cur);
+            const startTs = toTimestamp(dateStr, b.startTime);
+            const endTs = toTimestamp(dateStr, b.endTime);
+            if (!Number.isNaN(startTs) && !Number.isNaN(endTs) && startTs < endTs) {
+                result.push({ date: dateStr, startTs, endTs });
+            }
         }
         cur.setDate(cur.getDate() + 1);
     }
@@ -89,10 +106,10 @@ export function occursOnDate(booking: Booking, dateStr: string): boolean {
 
 export function isRoomAvailable(
     roomId: string,
-    candidate: Omit<CreateBookingInput, 'roomId' | 'userName' | 'title' | 'comment'>,
+    candidate: Omit<CreateBookingInput, 'roomId' | 'userId' | 'userName' | 'title' | 'comment'>,
     existing: Booking[],
     ignoreBookingId?: string
-    ): boolean {
+): boolean {
     const newIntervals = expandBookingIntervals(candidate);
     if (newIntervals.length === 0) return true;
 
@@ -100,11 +117,11 @@ export function isRoomAvailable(
     for (const item of sameRoom) {
         const existingIntervals = expandBookingIntervals(item);
         for (const a of newIntervals) {
-        for (const b of existingIntervals) {
-            if (isOverlapping(a.startTs, a.endTs, b.startTs, b.endTs)) {
-            return false;
+            for (const b of existingIntervals) {
+                if (isOverlapping(a.startTs, a.endTs, b.startTs, b.endTs)) {
+                    return false;
+                }
             }
-        }
         }
     }
     return true;
@@ -114,8 +131,11 @@ export function validateBooking(
     input: CreateBookingInput,
     existing: Booking[],
     ignoreBookingId?: string
-    ): void {
-    if (!input.roomId) throw new Error('Выберите переговорную.');
+): void {
+    if (!input.roomId || !ROOMS.some((r) => r.id === input.roomId)) {
+        throw new Error('Выбрана несуществующая переговорная комната.');
+    }
+    if (!input.userId.trim()) throw new Error('Не определён идентификатор пользователя.');
     if (!input.userName.trim()) throw new Error('Укажите ваше имя.');
     if (!input.title.trim()) throw new Error('Укажите тему встречи.');
     if (!input.startDate || !input.endDate) throw new Error('Укажите даты начала и окончания.');
@@ -144,13 +164,13 @@ export function validateBooking(
 
     if (input.repeatMode !== 'continuous' && input.startDate !== input.endDate) {
         if (timeToMinutes(input.startTime) >= timeToMinutes(input.endTime)) {
-        throw new Error('Для повторяющихся встреч время окончания должно быть позже времени начала.');
+            throw new Error('Для повторяющихся встреч время окончания должно быть позже времени начала.');
         }
         if (input.repeatMode === 'custom' && input.weekdays.length === 0) {
-        throw new Error('Выберите хотя бы один день недели для повторения.');
+            throw new Error('Выберите хотя бы один день недели для повторения.');
         }
         if (expandBookingIntervals(input).length === 0) {
-        throw new Error('В выбранном диапазоне дат нет ни одного подходящего дня недели.');
+            throw new Error('В выбранном диапазоне дат нет ни одного подходящего дня недели.');
         }
     } else if (startTs >= endTs) {
         throw new Error('Момент окончания должен быть позже момента начала.');
@@ -162,13 +182,13 @@ export function validateBooking(
     for (const b of sameRoom) {
         const existingIntervals = expandBookingIntervals(b);
         for (const a of newIntervals) {
-        for (const slot of existingIntervals) {
-            if (isOverlapping(a.startTs, a.endTs, slot.startTs, slot.endTs)) {
-            throw new Error(
-                `Конфликт ${a.date} (${input.startTime}–${input.endTime}) с бронью «${b.title}» (${b.userName}).`
-            );
+            for (const slot of existingIntervals) {
+                if (isOverlapping(a.startTs, a.endTs, slot.startTs, slot.endTs)) {
+                    throw new Error(
+                        `Конфликт ${a.date} (${input.startTime}–${input.endTime}) с бронью «${b.title}» (${b.userName}).`
+                    );
+                }
             }
-        }
         }
     }
 }

@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <link rel="icon" href="data:," />
         <title>Бронирование переговорных</title>
-      <script type="module" crossorigin src="/project-6/assets/index-C0Jga8dE.js"></script>
+      <script type="module" crossorigin src="/project-6/assets/index-B8gJZhh3.js"></script>
       <link rel="stylesheet" crossorigin href="/project-6/assets/index-BDeGjpjL.css">
     </head>
     <body>
@@ -61,7 +61,7 @@
         <!-- Экран входа -->
         <section id="view-auth" class="center-box">
             <h1>Вход в систему</h1>
-            <p class="subtitle auth-hint">Введите имя и любой пароль, чтобы управлять бронированиями</p>
+            <p class="subtitle auth-hint">Войдите в свой профиль или зарегистрируйтесь (пароль от 4 символов)</p>
             <div id="auth-error" class="toast" role="alert"></div>
             <form id="auth-form" class="form">
             <div class="field">
@@ -76,11 +76,12 @@
                 />
             </div>
             <div class="field">
-                <label for="authPassword">Пароль (любой)</label>
+                <label for="authPassword">Пароль</label>
                 <input
                 id="authPassword"
                 name="authPassword"
                 type="password"
+                minlength="4"
                 placeholder="••••"
                 autocomplete="current-password"
                 required
