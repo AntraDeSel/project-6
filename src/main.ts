@@ -242,8 +242,33 @@ document.getElementById('booking-list')?.addEventListener('click', async (e) => 
     }
 });
 
+document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const brandModal = document.getElementById('brand-modal');
+    if (!brandModal) return;
+
+    if (target.closest('#brand-logo-btn')) {
+        brandModal.hidden = false;
+    } else if (target.closest('#brand-modal-close') || target === brandModal) {
+        brandModal.hidden = true;
+    }
+});
+
+
 renderAuth(currentUser);
 if (currentUser) {
     resetFormMode(currentUser.name);
     void reload();
 }
+
+// Нажатие на логотип ООО «Кошачьи лапки»
+const brandModal = document.getElementById('brand-modal');
+document.getElementById('brand-logo-btn')?.addEventListener('click', () => {
+    if (brandModal) brandModal.hidden = false;
+});
+document.getElementById('brand-modal-close')?.addEventListener('click', () => {
+    if (brandModal) brandModal.hidden = true;
+});
+brandModal?.addEventListener('click', (e) => {
+    if (e.target === brandModal) brandModal.hidden = true;
+});
